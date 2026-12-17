@@ -1,0 +1,41 @@
+
+import { z } from "zod";
+
+export const createLessonSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(3, "Lesson title must be at least 3 characters")
+      .max(150, "Lesson title cannot exceed 150 characters"),
+
+    description: z
+      .string()
+      .trim()
+      .max(2000, "Description cannot exceed 2000 characters")
+      .default(""),
+
+    content: z
+      .string()
+      .default(""),
+
+    videoUrl: z
+      .string()
+      .trim()
+      .default(""),
+
+    duration: z
+      .number()
+      .min(0, "Duration cannot be negative")
+      .default(0),
+
+    order: z
+      .number()
+      .int("Lesson order must be an integer")
+      .min(1, "Lesson order must be at least 1"),
+  })
+  .strict();
+
+export const updateLessonSchema = createLessonSchema
+  .partial()
+  .strict();
