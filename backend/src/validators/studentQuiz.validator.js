@@ -9,15 +9,13 @@ export const submitQuizAttemptSchema = z
           .object({
             questionId: z
               .string()
-              .regex(
-                /^[0-9a-fA-F]{24}$/,
-                "Invalid question ID"
-              ),
+              .regex(/^[0-9a-fA-F]{24}$/, "Invalid question ID"),
 
             selectedOptionIndex: z
               .number()
               .int()
-              .min(0, "Selected option cannot be negative"),
+              .min(0, "Selected option cannot be negative")
+              .max(5, "Selected option index cannot exceed 5"),
           })
           .strict()
       )
@@ -26,8 +24,8 @@ export const submitQuizAttemptSchema = z
   })
   .strict()
   .superRefine((data, ctx) => {
-    const questionIds = data.answers.map(
-      (answer) => answer.questionId.toLowerCase()
+    const questionIds = data.answers.map((answer) =>
+      answer.questionId.toLowerCase()
     );
 
     if (new Set(questionIds).size !== questionIds.length) {

@@ -19,7 +19,7 @@ export const createCourseSchema = z
       .string()
       .trim()
       .min(2, "Category is required")
-      .max(100),
+      .max(100, "Category cannot exceed 100 characters"),
 
     difficulty: z
       .enum(["beginner", "intermediate", "advanced"])
@@ -27,10 +27,16 @@ export const createCourseSchema = z
 
     duration: z
       .number()
+      .int("Duration must be a whole number")
       .min(0, "Duration cannot be negative")
+      .max(100000, "Duration is too large")
       .default(0),
 
-    thumbnail: z.string().trim().default(""),
+    thumbnail: z
+      .string()
+      .trim()
+      .max(2048, "Thumbnail URL is too long")
+      .default(""),
   })
   .strict();
 

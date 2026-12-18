@@ -16,32 +16,133 @@ import {
 
 const router = express.Router();
 
+/**
+ * @swagger
+ * tags:
+ *   name: Notifications
+ *   description: User notification management
+ */
+
 // All notification routes require authentication
 router.use(protect);
 
-// Only instructors and admins can create notifications
+/**
+ * @swagger
+ * /api/notifications:
+ *   post:
+ *     summary: Create a notification
+ *     tags: [Notifications]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               userId:
+ *                 type: string
+ *               title:
+ *                 type: string
+ *                 example: New course available
+ *               message:
+ *                 type: string
+ *                 example: A new Java course has been published.
+ *               type:
+ *                 type: string
+ *     responses:
+ *       201:
+ *         description: Notification created successfully
+ *       403:
+ *         description: Instructor or admin access required
+ */
 router.post(
   "/",
   authorize("instructor", "admin"),
   createNotificationController
 );
 
-// Get logged-in user's notifications
+/**
+ * @swagger
+ * /api/notifications:
+ *   get:
+ *     summary: Get logged-in user's notifications
+ *     tags: [Notifications]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Notifications retrieved successfully
+ *       401:
+ *         description: Unauthorized
+ */
 router.get("/", getUserNotificationsController);
 
-// Mark all notifications as read
+/**
+ * @swagger
+ * /api/notifications/read-all:
+ *   patch:
+ *     summary: Mark all notifications as read
+ *     tags: [Notifications]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: All notifications marked as read
+ *       401:
+ *         description: Unauthorized
+ */
 router.patch(
   "/read-all",
   markAllNotificationsAsReadController
 );
 
-// Mark one notification as read
+/**
+ * @swagger
+ * /api/notifications/{id}/read:
+ *   patch:
+ *     summary: Mark one notification as read
+ *     tags: [Notifications]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Notification marked as read
+ *       404:
+ *         description: Notification not found
+ */
 router.patch(
   "/:id/read",
   markNotificationAsReadController
 );
 
-// Delete one notification
+/**
+ * @swagger
+ * /api/notifications/{id}:
+ *   delete:
+ *     summary: Delete one notification
+ *     tags: [Notifications]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Notification deleted successfully
+ *       404:
+ *         description: Notification not found
+ */
 router.delete("/:id", deleteNotificationController);
 
 export default router;

@@ -17,22 +17,31 @@ export const createLessonSchema = z
 
     content: z
       .string()
+      .max(100000, "Lesson content cannot exceed 100000 characters")
       .default(""),
 
     videoUrl: z
       .string()
       .trim()
+      .max(2048, "Video URL is too long")
+      .refine(
+        (value) => value === "" || z.url().safeParse(value).success,
+        "Please enter a valid video URL"
+      )
       .default(""),
 
     duration: z
       .number()
+      .int("Duration must be a whole number")
       .min(0, "Duration cannot be negative")
+      .max(10000, "Duration is too large")
       .default(0),
 
     order: z
       .number()
       .int("Lesson order must be an integer")
-      .min(1, "Lesson order must be at least 1"),
+      .min(1, "Lesson order must be at least 1")
+      .max(1000, "Lesson order cannot exceed 1000"),
   })
   .strict();
 

@@ -7,14 +7,12 @@ const progressSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
-      index: true,
     },
 
     course: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Course",
       required: true,
-      index: true,
     },
 
     module: {
@@ -55,6 +53,7 @@ progressSchema.index(
   { unique: true }
 );
 
+// Efficient student progress lookup by course.
 progressSchema.index({ student: 1, course: 1 });
 
 const Progress = mongoose.model("Progress", progressSchema);
