@@ -16,27 +16,38 @@ import {
 
 const router = express.Router();
 
-router.use(protect, authorize("instructor", "admin"));
+router.use(protect);
 
-// Create module inside a course
-router.post(
-  "/courses/:courseId",
-  createModuleController
-);
-
-// Get all modules of a course
+// VIEW MODULES
 router.get(
   "/courses/:courseId",
+  authorize("student", "instructor", "admin"),
   getModulesByCourseController
 );
 
-// Get module by ID
-router.get("/:id", getModuleByIdController);
+router.get(
+  "/:id",
+  authorize("student", "instructor", "admin"),
+  getModuleByIdController
+);
 
-// Update module
-router.patch("/:id", updateModuleController);
+// MANAGE MODULES
+router.post(
+  "/courses/:courseId",
+  authorize("instructor", "admin"),
+  createModuleController
+);
 
-// Delete module
-router.delete("/:id", deleteModuleController);
+router.patch(
+  "/:id",
+  authorize("instructor", "admin"),
+  updateModuleController
+);
+
+router.delete(
+  "/:id",
+  authorize("instructor", "admin"),
+  deleteModuleController
+);
 
 export default router;

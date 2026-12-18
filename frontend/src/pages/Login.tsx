@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { loginUser } from "../services/auth.service";
+import { connectSocket } from "../services/socket.service";
 
 function Login() {
   const navigate = useNavigate();
@@ -38,9 +39,13 @@ function Login() {
         return;
       }
 
+      // Store authentication data
       sessionStorage.setItem("accessToken", accessToken);
       sessionStorage.setItem("refreshToken", refreshToken);
       sessionStorage.setItem("user", JSON.stringify(user));
+
+      // Establish authenticated Socket.IO connection
+      connectSocket(accessToken);
 
       navigate("/dashboard", { replace: true });
     } catch (err: unknown) {

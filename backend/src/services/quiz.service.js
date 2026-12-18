@@ -2,6 +2,9 @@
 import mongoose from "mongoose";
 import Quiz from "../models/Quiz.js";
 import Question from "../models/Question.js";
+import Enrollment from "../models/Enrollment.js";
+import Notification from "../models/Notification.js";
+import { emitNotificationToUser } from "../socket/notification.socket.js";
 
 // CREATE QUIZ
 
@@ -170,9 +173,9 @@ export const updateQuiz = async ({
 
       const totalMarks = updateData.questions
         ? updateData.questions.reduce(
-            (total, question) => total + question.marks,
-            0
-          )
+          (total, question) => total + question.marks,
+          0
+        )
         : quiz.totalMarks;
 
       const passingMarks =
@@ -328,6 +331,9 @@ export const deleteQuiz = async ({ quizId, userId, role }) => {
 
 // UPDATE QUIZ STATUS
 
+
+// UPDATE QUIZ STATUS AND NOTIFY ENROLLED STUDENTS
+
 export const updateQuizStatus = async ({
   quizId,
   userId,
@@ -336,9 +342,10 @@ export const updateQuizStatus = async ({
 }) => {
   const session = await mongoose.startSession();
 
-  try {
-    let result = null;
+  let result = null;
+  let notificationData = null;
 
+  try {
     await session.withTransaction(async () => {
       const filter = { _id: quizId };
 
@@ -353,6 +360,8 @@ export const updateQuizStatus = async ({
       if (!quiz) {
         return;
       }
+
+      const wasAlreadyPublished = quiz.status === "published";
 
       // Publishing requires at least one question.
       if (status === "published") {
@@ -401,13 +410,83 @@ export const updateQuizStatus = async ({
         passingMarks: quiz.passingMarks,
         updatedAt: quiz.updatedAt,
       };
+
+      // Notify students only when the quiz changes
+      // from a non-published status to published.
+      if (
+        status === "published" &&
+        !wasAlreadyPublished &&
+        quiz.course
+      ) {
+        notificationData = {
+          quizId: quiz._id,
+          courseId: quiz.course,
+          title: quiz.title,
+        };
+      }
     });
+
+    // Create notifications after the quiz transaction commits.
+    if (result && notificationData) {
+      try {
+        const enrollments = await Enrollment.find({
+          course: notificationData.courseId,
+          status: { $in: ["active", "completed"] },
+        })
+          .select("student")
+          .lean();
+
+        const notifications = enrollments.map((enrollment) => ({
+          recipient: enrollment.student,
+          sender: userId,
+          title: "New Quiz Published",
+          message: `A new quiz "${notificationData.title}" has been published. You can attempt it now.`,
+          type: "quiz",
+          relatedId: notificationData.quizId,
+          relatedModel: "Quiz",
+        }));
+
+
+        if (notifications.length > 0) {
+          // First save notifications in MongoDB
+          const savedNotifications = await Notification.insertMany(
+            notifications
+          );
+
+          // Then send real-time notifications to enrolled students
+          for (const notification of savedNotifications) {
+            emitNotificationToUser(
+              notification.recipient.toString(),
+              notification
+            );
+          }
+
+          result.notificationsCreated = savedNotifications.length;
+        } else {
+          result.notificationsCreated = 0;
+        }
+
+      } catch (notificationError) {
+        // The quiz is already published.
+        // Do not report publication as failed because
+        // notification creation encountered an error.
+        console.error(
+          "Quiz notification creation failed:",
+          notificationError.message
+        );
+
+        result.notificationsCreated = 0;
+        result.notificationError =
+          "Quiz published, but student notifications could not be created.";
+      }
+    }
 
     return result;
   } finally {
     await session.endSession();
   }
 };
+
 
 // ADD APPROVED AI-GENERATED QUESTIONS TO EXISTING QUIZ
 

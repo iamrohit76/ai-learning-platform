@@ -28,12 +28,21 @@ export interface RegisterResponse extends ApiResponse {
   };
 }
 
+export interface TokenData {
+  accessToken: string;
+  refreshToken: string;
+}
+
 export interface LoginResponse extends ApiResponse {
   data?: {
     user: AuthUser;
     accessToken: string;
     refreshToken: string;
   };
+}
+
+export interface RefreshResponse extends ApiResponse {
+  data: TokenData;
 }
 
 export const registerUser = async (
@@ -70,6 +79,27 @@ export const loginUser = async (
   );
 
   return response.data;
+};
+
+// REFRESH ACCESS AND REFRESH TOKENS
+export const refreshAccessToken = async (): Promise<TokenData> => {
+  const refreshToken = sessionStorage.getItem("refreshToken");
+
+  if (!refreshToken) {
+    throw new Error("Refresh token not found. Please login again.");
+  }
+
+  const response = await API.post<RefreshResponse>(
+    "/auth/refresh-token",
+    { refreshToken }
+  );
+
+  const tokens = response.data.data;
+
+  sessionStorage.setItem("accessToken", tokens.accessToken);
+  sessionStorage.setItem("refreshToken", tokens.refreshToken);
+
+  return tokens;
 };
 
 export const forgotPassword = async (

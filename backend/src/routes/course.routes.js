@@ -16,17 +16,30 @@ import {
 
 const router = express.Router();
 
-// Only authenticated instructors and admins can manage courses.
-router.use(protect, authorize("instructor", "admin"));
+// All course routes require authentication.
+router.use(protect);
 
-router.post("/", createCourseController);
-
+// STUDENT, INSTRUCTOR AND ADMIN CAN VIEW COURSES
 router.get("/", getCoursesController);
-
 router.get("/:id", getCourseByIdController);
 
-router.patch("/:id", updateCourseController);
+// ONLY INSTRUCTORS AND ADMINS CAN MANAGE COURSES
+router.post(
+  "/",
+  authorize("instructor", "admin"),
+  createCourseController
+);
 
-router.delete("/:id", deleteCourseController);
+router.patch(
+  "/:id",
+  authorize("instructor", "admin"),
+  updateCourseController
+);
+
+router.delete(
+  "/:id",
+  authorize("instructor", "admin"),
+  deleteCourseController
+);
 
 export default router;

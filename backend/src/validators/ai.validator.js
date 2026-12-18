@@ -54,3 +54,34 @@ export const generateQuestionsSchema = z
       .default(""),
   })
   .strict();
+
+// Answer student question using course material
+export const answerCourseQuestionSchema = z
+  .object({
+    question: z
+      .string()
+      .trim()
+      .min(2, "Question must contain at least 2 characters")
+      .max(2000, "Question cannot exceed 2000 characters"),
+
+    materialId: z
+      .string()
+      .regex(/^[0-9a-fA-F]{24}$/, "Invalid learning material ID"),
+  })
+  .strict();
+
+// Send message in an AI conversation
+export const sendConversationMessageSchema = z
+  .object({
+    question: z
+      .string()
+      .trim()
+      .min(2, "Question must contain at least 2 characters")
+      .max(2000, "Question cannot exceed 2000 characters"),
+
+    materialId: z
+      .string()
+      .regex(/^[0-9a-fA-F]{24}$/, "Invalid learning material ID")
+      .optional(),
+  })
+  .strict();
