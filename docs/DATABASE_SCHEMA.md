@@ -1,5 +1,5 @@
 
-# AI Learning Platform – Database Schema
+# LearnSphere – Database Schema
 
 Database: MongoDB
 
@@ -54,6 +54,9 @@ ODM: Mongoose
 ### Quiz and QuizAttempt
 - A student can have multiple quiz attempts.
 - Each attempt references one quiz and one student.
+- Quiz settings include instructor instructions, optional attempt limits, and optional XP/points rewards.
+- Each attempt snapshots its deadline, scoring settings, question order and question content.
+- Evaluated attempts retain immutable question-level answers and explanations.
 
 ## Important Indexes
 
@@ -86,6 +89,7 @@ ODM: Mongoose
 
 ### QuizAttempt
 - student + quiz + createdAt
+- student + quiz (unique while status is `in_progress`)
 
 ## Data Integrity
 

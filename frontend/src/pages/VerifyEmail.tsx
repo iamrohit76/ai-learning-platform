@@ -1,110 +1,128 @@
-
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { useEmailToken } from "../hooks/useEmailToken";
+import axios from "axios";
+import {
+  ArrowRight,
+  CheckCircle2,
+  LoaderCircle,
+  MailCheck,
+  XCircle,
+} from "lucide-react";
+
+import AuthLayout from "../components/auth/AuthLayout";
 import { verifyEmail } from "../services/auth.service";
 
-function VerifyEmail() {
-  const [searchParams] = useSearchParams();
-  const token = searchParams.get("token");
+type VerificationStatus = "loading" | "success" | "error";
 
-  const [loading, setLoading] = useState(true);
-  const [success, setSuccess] = useState(false);
-  const [message, setMessage] = useState("");
+function VerifyEmail() {
+  const { state } = useLocation();
+  const token = useEmailToken();
+  const [instructor, setInstructor] = useState(state?.role === "instructor");
+  const login = instructor ? "/login?portal=instructor" : "/login";
+  const [status, setStatus] = useState<VerificationStatus>("loading");
+  const [message, setMessage] = useState("Verifying your email address...");
 
   useEffect(() => {
-    let active = true;
+    let isMounted = true;
 
-    const verify = async () => {
-      if (!token) {
-        setMessage("Verification token is missing.");
-        setLoading(false);
+    const handleVerification = async () => {
+      if (!token || !/^[a-f0-9]{64}$/i.test(token)) {
+        setStatus("error");
+        setMessage("This link is missing or invalid. Please use the verification link sent to your email.");
         return;
       }
 
       try {
         const response = await verifyEmail(token);
 
-        if (active) {
-          setSuccess(true);
-          setMessage(response.message);
-        }
-      } catch (error: unknown) {
-        if (!active) return;
+        if (!isMounted) return;
 
-        const apiError = error as {
-          response?: {
-            data?: { message?: string };
-          };
-        };
-
-        setMessage(
-          apiError.response?.data?.message ||
-          "Email verification failed. Please request a new verification link."
-        );
-      } finally {
-        if (active) {
-          setLoading(false);
+        if (response.success) {
+          setInstructor(response.data?.user.role === "instructor");
+          setStatus("success");
+          setMessage(response.message || "Your email address has been verified successfully.");
+        } else {
+          setStatus("error");
+          setMessage(response.message || "Email verification failed. Please try again.");
         }
+      } catch (err: unknown) {
+        if (!isMounted) return;
+
+        if (axios.isAxiosError(err)) {
+          setMessage(err.response?.data?.message || "The verification link may be invalid or expired.");
+        } else {
+          setMessage("Something went wrong during email verification.");
+        }
+        setStatus("error");
       }
     };
 
-    verify();
-
+    // StrictMode replays mount effects. Only consume the link on the active mount.
+    queueMicrotask(() => { if (isMounted && !(state?.registered && !token)) void handleVerification(); });
     return () => {
-      active = false;
+      isMounted = false;
     };
-  }, [token]);
+  }, [token, state]);
+
+  if (!token && state?.registered) {
+    return <AuthLayout eyebrow="ACCOUNT VERIFICATION" title={state.sent ? "Check your inbox" : "Account created"}
+      description={state.sent ? "Open the verification link in your LearnSphere email within 24 hours." : "We could not send your verification email."}>
+      <div role="status" className="auth-status-note">
+        <MailCheck size={20} className="shrink-0"/>
+        {state.sent ? "Check your spam folder too. After verification, sign in to continue." : "Sign in with your new password to retry delivery."}
+      </div>
+      <Link to={login} className="auth-submit">Continue to sign in <ArrowRight size={18}/></Link>
+    </AuthLayout>;
+  }
+
+  const statusTitle = status === "loading"
+    ? "Verifying your email"
+    : status === "success"
+      ? "Email verified!"
+      : "Verification failed";
+  const statusIcon = status === "loading"
+    ? <LoaderCircle className="animate-spin" size={30} aria-hidden="true" />
+    : status === "success"
+      ? <CheckCircle2 size={30} aria-hidden="true" />
+      : <XCircle size={30} aria-hidden="true" />;
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-10">
-      <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xl sm:p-10">
+    <AuthLayout
+      eyebrow="ACCOUNT VERIFICATION"
+      title={statusTitle}
+      description={message}
+    >
+      <div className={`auth-status-icon${status === "success" ? " is-success" : status === "error" ? " is-error" : ""}`} aria-hidden="true">
+        {statusIcon}
+      </div>
 
-        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-100 text-2xl">
-          {loading ? "⏳" : success ? "✅" : "❌"}
+      {status === "loading" && (
+        <div className="auth-status-note" role="status">
+          <MailCheck size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+          Please wait while we activate your account.
         </div>
+      )}
+      {status === "success" && (
+        <div className="auth-status-note is-success" role="status">
+          <CheckCircle2 size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+          Your account is ready. Sign in to start your learning journey.
+        </div>
+      )}
+      {status === "error" && (
+        <div className="auth-status-note is-error" role="alert">
+          <XCircle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+          Open your latest email. If the link expired, sign in with your password to request a new one.
+        </div>
+      )}
 
-        <h1 className="text-3xl font-bold text-slate-900">
-          {loading
-            ? "Verifying Email..."
-            : success
-              ? "Email Verified!"
-              : "Verification Failed"}
-        </h1>
-
-        <p
-          role={loading ? "status" : "alert"}
-          className={`mt-4 rounded-lg p-4 text-sm ${
-            loading
-              ? "bg-indigo-50 text-indigo-700"
-              : success
-                ? "bg-green-50 text-green-700"
-                : "bg-red-50 text-red-700"
-          }`}
-        >
-          {loading
-            ? "Please wait while we verify your email address."
-            : message}
-        </p>
-
-        {!loading && (
-          <Link
-            to="/login"
-            className="mt-7 inline-block w-full rounded-xl bg-indigo-600 px-4 py-3 font-semibold text-white transition hover:bg-indigo-700"
-          >
-            Continue to Login
-          </Link>
-        )}
-
-        {!loading && !success && (
-          <Link
-            to="/register"
-            className="mt-4 inline-block text-sm font-semibold text-indigo-600 hover:text-indigo-800"
-          >
-            Back to Registration
-          </Link>
-        )}
-      </section>
-    </main>
+      {status !== "loading" && (
+        <Link to={login} className="auth-submit">
+          {status === "success" ? "Continue to sign in" : "Back to sign in"}
+          <ArrowRight size={18} aria-hidden="true" />
+        </Link>
+      )}
+    </AuthLayout>
   );
 }
 

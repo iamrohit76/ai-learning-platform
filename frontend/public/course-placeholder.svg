@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="LearnSphere course image placeholder">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f46e5"/>
+      <stop offset="1" stop-color="#7c3aed"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <circle cx="320" cy="145" r="62" fill="#fff" fill-opacity=".16"/>
+  <path d="m320 96 63 31v45c0 43-27 72-63 91-36-19-63-48-63-91v-45l63-31Zm0 23-41 20v33c0 28 15 49 41 65 26-16 41-37 41-65v-33l-41-20Z" fill="#fff"/>
+  <path d="M220 286h200" stroke="#fff" stroke-linecap="round" stroke-opacity=".78" stroke-width="10"/>
+  <path d="M260 314h120" stroke="#fff" stroke-linecap="round" stroke-opacity=".48" stroke-width="8"/>
+</svg>

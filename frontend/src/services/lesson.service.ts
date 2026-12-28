@@ -50,6 +50,19 @@ export const getLessonById = async (
   return response.data.data;
 };
 
+export type LessonInput = { title: string; description: string; content: string; videoUrl: string; duration: number; order: number; isPublished?: boolean };
+export const createLesson = async (moduleId: string, input: LessonInput): Promise<Lesson> => {
+  const response = await api.post<LessonResponse>(`/lessons/modules/${moduleId}`, input);
+  if (Array.isArray(response.data.data)) throw new Error("Invalid lesson response.");
+  return response.data.data;
+};
+export const updateLesson = async (lessonId: string, input: Partial<LessonInput>): Promise<Lesson> => {
+  const response = await api.patch<LessonResponse>(`/lessons/${lessonId}`, input);
+  if (Array.isArray(response.data.data)) throw new Error("Invalid lesson response.");
+  return response.data.data;
+};
+export const deleteLesson = async (lessonId: string): Promise<void> => { await api.delete(`/lessons/${lessonId}`); };
+
 export default {
   getLessonsByModule,
   getLessonById,

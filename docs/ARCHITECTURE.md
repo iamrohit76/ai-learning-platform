@@ -1,11 +1,11 @@
 
-# AI Learning Platform – System Architecture
+# LearnSphere – System Architecture
 
 ## 1. Overview
 
-The AI Learning Platform follows a client-server architecture.
+LearnSphere follows a client-server architecture.
 
-The frontend communicates with the backend through REST APIs. The backend processes requests, interacts with MongoDB, and connects to external services such as OpenAI and SMTP.
+The frontend communicates with the backend through REST APIs. The backend processes requests, interacts with MongoDB, and connects to external services such as Google Gemini and SMTP.
 
 ## 2. Technology Layers
 
@@ -52,7 +52,7 @@ Responsibilities:
 - Store notifications and announcements.
 
 ### AI Layer
-- OpenAI API
+- Google Gemini API
 
 Responsibilities:
 - Generate summaries.
@@ -131,7 +131,7 @@ Responsibilities:
 
 1. User submits a learning request.
 2. Backend validates the request.
-3. Backend calls the OpenAI API.
+3. Backend calls the Google Gemini API.
 4. AI generates a response.
 5. Backend processes and returns the response.
 6. Frontend displays the generated content.

@@ -1,5 +1,5 @@
 
-# AI Learning Platform – API Documentation
+# LearnSphere – API Documentation
 
 ## Base URL
 
@@ -26,6 +26,20 @@ Base path: `/auth`
 | POST | /logout | Logout |
 | POST | /forgot-password | Request password reset |
 | POST | /reset-password | Reset password |
+
+Login accepts `email`, `password`, and the selected `role`. The optional
+`rememberMe` boolean defaults to `false`; when `true`, refresh-token rotation
+preserves a 30-day session. Authorization always uses the role returned by the
+backend, not the role selected in the login form.
+
+```json
+{
+  "email": "learner@example.com",
+  "password": "your-password",
+  "role": "student",
+  "rememberMe": true
+}
+```
 
 ## 2. User APIs
 
@@ -100,7 +114,7 @@ Base path: `/quizzes`
 | Method | Endpoint | Description |
 |---|---|---|
 | POST | / | Create quiz |
-| GET | / | Get quizzes |
+| GET | / | Get quizzes (supports page, limit, search, status, and courseId filters) |
 | GET | /:id | Get quiz details |
 | PATCH | /:id | Update quiz |
 | PATCH | /:id/status | Update quiz status |
@@ -114,9 +128,12 @@ Base path: `/student/quizzes`
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | / | Get published quizzes |
-| POST | /:quizId/start | Start quiz |
+| GET | /history | Get the authenticated student's attempt history |
+| POST | /:quizId/start | Start or resume a quiz |
+| GET | /attempts/:attemptId | Resume an owned in-progress attempt |
+| PUT | /attempts/:attemptId/answers | Save or update an answer |
 | POST | /attempts/:attemptId/submit | Submit quiz |
-| GET | /attempts/:attemptId/result | Get result |
+| GET | /attempts/:attemptId/result | Get the authenticated student's released result |
 
 ## 10. AI APIs
 

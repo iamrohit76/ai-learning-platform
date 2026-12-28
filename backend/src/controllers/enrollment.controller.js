@@ -4,9 +4,20 @@ import {
   getStudentEnrollments,
   getCourseEnrollment,
 } from "../services/enrollment.service.js";
+import { getAdminEnrollments } from "../services/adminEnrollment.service.js";
+
+export const getAdminEnrollmentsController = async (req, res, next) => {
+  try {
+    const data = await getAdminEnrollments(req.query);
+    return res.status(200).json({ success: true, data });
+  } catch (error) {
+    if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message });
+    return next(error);
+  }
+};
 
 // ENROLL IN COURSE
-export const enrollCourseController = async (req, res) => {
+export const enrollCourseController = async (req, res, next) => {
   try {
     const studentId = req.user.id;
     const { courseId } = req.body;
@@ -26,20 +37,19 @@ export const enrollCourseController = async (req, res) => {
       data: enrollment,
     });
   } catch (error) {
-    const statusCode =
-      error.message === "Course not found." ? 404 :
-      error.message.includes("already enrolled") ||
-      error.message.includes("previously enrolled") ? 409 : 500;
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+      });
+    }
 
-    return res.status(statusCode).json({
-      success: false,
-      message: error.message || "Unable to enroll in course.",
-    });
+    return next(error);
   }
 };
 
 // GET MY ENROLLED COURSES
-export const getMyEnrollmentsController = async (req, res) => {
+export const getMyEnrollmentsController = async (req, res, next) => {
   try {
     const enrollments = await getStudentEnrollments(req.user.id);
 
@@ -49,15 +59,12 @@ export const getMyEnrollmentsController = async (req, res) => {
       data: enrollments,
     });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: error.message || "Unable to fetch enrollments.",
-    });
+    return next(error);
   }
 };
 
 // CHECK COURSE ENROLLMENT
-export const checkEnrollmentController = async (req, res) => {
+export const checkEnrollmentController = async (req, res, next) => {
   try {
     const { courseId } = req.params;
 
@@ -74,9 +81,13 @@ export const checkEnrollmentController = async (req, res) => {
       data: enrollment,
     });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: error.message || "Unable to check enrollment.",
-    });
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
+    return next(error);
   }
 };

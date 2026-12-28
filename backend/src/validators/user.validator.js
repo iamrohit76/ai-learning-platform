@@ -20,10 +20,12 @@ export const updateProfileSchema = z
       .max(500, "Bio cannot exceed 500 characters")
       .optional(),
 
+    studyTrack: z.string().trim().max(120).optional(),
     phone: z
       .string()
       .trim()
-      .regex(/^\+?[0-9]{7,15}$/, "Invalid phone number")
+      .transform(value => value.replace(/[\s()-]/g, ""))
+      .refine(value => !value || /^\+?[0-9]{7,15}$/.test(value), "Invalid phone number")
       .optional(),
 
     avatar: z
@@ -68,3 +70,24 @@ export const changePasswordSchema = z
       path: ["newPassword"],
     }
   );
+
+export const adminUserListSchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  search: z.string().trim().max(100).default(""),
+  role: z.enum(["admin", "instructor", "student"]).optional(),
+  accountStatus: z.enum(["active", "inactive", "suspended"]).optional(),
+  sort: z.enum(["createdAt", "-createdAt", "name", "-name"]).default("-createdAt"),
+});
+
+export const adminUpdateRoleSchema = z
+  .object({
+    role: z.enum(["admin", "instructor", "student"]),
+  })
+  .strict();
+
+export const adminUpdateStatusSchema = z
+  .object({
+    accountStatus: z.enum(["active", "inactive", "suspended"]),
+  })
+  .strict();

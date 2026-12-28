@@ -5,9 +5,17 @@ import {
   getProfile,
   updateProfile,
   changePassword,
+  uploadProfileAvatarController,
+  getAdminUsersController,
+  getAdminUserByIdController,
+  getAdminUserOverviewController,
+  updateAdminUserRoleController,
+  updateAdminUserStatusController,
+  deleteAdminStudentController,
 } from "../controllers/user.controller.js";
 
-import { protect } from "../middleware/auth.middleware.js";
+import { protect, authorize } from "../middleware/auth.middleware.js";
+import { uploadImage, validateUploadedImage } from "../middleware/upload.middleware.js";
 
 const router = express.Router();
 
@@ -105,5 +113,55 @@ router.patch("/profile", protect, updateProfile);
  *         description: Unauthorized or incorrect current password
  */
 router.patch("/change-password", protect, changePassword);
+
+router.post(
+  "/profile/avatar",
+  protect,
+  uploadImage.single("avatar"),
+  validateUploadedImage,
+  uploadProfileAvatarController
+);
+
+router.get(
+  "/admin/users",
+  protect,
+  authorize("admin"),
+  getAdminUsersController
+);
+
+router.get(
+  "/admin/users/:id/overview",
+  protect,
+  authorize("admin"),
+  getAdminUserOverviewController
+);
+
+router.get(
+  "/admin/users/:id",
+  protect,
+  authorize("admin"),
+  getAdminUserByIdController
+);
+
+router.patch(
+  "/admin/users/:id/role",
+  protect,
+  authorize("admin"),
+  updateAdminUserRoleController
+);
+
+router.patch(
+  "/admin/users/:id/status",
+  protect,
+  authorize("admin"),
+  updateAdminUserStatusController
+);
+
+router.delete(
+  "/admin/users/:id",
+  protect,
+  authorize("admin"),
+  deleteAdminStudentController
+);
 
 export default router;

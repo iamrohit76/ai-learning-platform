@@ -5,6 +5,7 @@ import LearningMaterial from "../models/LearningMaterial.js";
 import Course from "../models/Course.js";
 import Module from "../models/Module.js";
 import Lesson from "../models/Lesson.js";
+import Enrollment from "../models/Enrollment.js";
 
 import {
   extractDocumentText,
@@ -17,11 +18,28 @@ const createError = (message, statusCode) => {
 };
 
 // Check course ownership
-const checkCourseAccess = (course, user) => {
+const checkCourseAccess = async (course, user) => {
   const isAdmin = user.role === "admin";
 
   const isOwner =
-    course.instructor.toString() === user._id.toString();
+    course.instructor.toString() === String(user.id ?? user._id);
+
+  if (user.role === "student") {
+    if (course.status !== "published") {
+      throw createError("Course not found", 404);
+    }
+
+    const enrollment = await Enrollment.exists({
+      student: String(user.id ?? user._id),
+      course: course._id,
+      status: { $in: ["active", "completed"] },
+    });
+
+    if (!enrollment) {
+      throw createError("You are not enrolled in this course.", 403);
+    }
+    return;
+  }
 
   if (!isAdmin && !isOwner) {
     throw createError(
@@ -38,6 +56,7 @@ const uploadToCloudinary = (file) => {
       {
         folder: "ai-learning-platform/materials",
         resource_type: "raw",
+        type: "authenticated",
         use_filename: true,
         unique_filename: true,
       },
@@ -70,7 +89,7 @@ export const createMaterial = async (
     throw createError("Course not found", 404);
   }
 
-  checkCourseAccess(course, user);
+  await checkCourseAccess(course, user);
 
   // Validate module belongs to the selected course.
   if (materialData.moduleId) {
@@ -131,8 +150,9 @@ export const createMaterial = async (
       module: materialData.moduleId || null,
       lesson: materialData.lessonId || null,
       uploadedBy: user._id,
-      fileUrl: uploadedFile.secure_url,
+      fileUrl: "",
       publicId: uploadedFile.public_id,
+      deliveryType: "authenticated",
       fileName: file.originalname,
       fileType: file.originalname.split(".").pop().toLowerCase(),
       fileSize: file.size,
@@ -145,10 +165,32 @@ export const createMaterial = async (
     // Remove Cloudinary file if MongoDB save fails.
     await cloudinary.uploader.destroy(uploadedFile.public_id, {
       resource_type: "raw",
+      type: "authenticated",
     });
 
     throw error;
   }
+};
+
+export const updateMaterial = async (materialId, materialData, user) => {
+  if (!["instructor", "admin"].includes(user.role)) {
+    throw createError("You are not authorized to manage learning materials.", 403);
+  }
+
+  const material = await LearningMaterial.findById(materialId);
+  if (!material) {
+    throw createError("Learning material not found.", 404);
+  }
+
+  const course = await Course.findById(material.course);
+  if (!course) {
+    throw createError("Course not found.", 404);
+  }
+
+  await checkCourseAccess(course, user);
+  Object.assign(material, materialData);
+  await material.save();
+  return material;
 };
 
 // Get Learning Materials by Course
@@ -159,17 +201,62 @@ export const getMaterialsByCourse = async (courseId, user) => {
     throw createError("Course not found", 404);
   }
 
-  checkCourseAccess(course, user);
+  await checkCourseAccess(course, user);
 
-  return LearningMaterial.find({ course: courseId })
+  let filter = { course: courseId };
+  if (user.role === "student") {
+    const publishedModules = await Module.find({
+      course: courseId,
+      isPublished: true,
+    }).select("_id").lean();
+    const moduleIds = publishedModules.map((module) => module._id);
+    const publishedLessons = moduleIds.length
+      ? await Lesson.find({
+          module: { $in: moduleIds },
+          isPublished: true,
+        }).select("_id").lean()
+      : [];
+    const lessonIds = publishedLessons.map((lesson) => lesson._id);
+
+    filter = {
+      ...filter,
+      isPublished: true,
+      $or: [
+        { module: null, lesson: null },
+        { module: { $in: moduleIds }, lesson: null },
+        { module: { $in: moduleIds }, lesson: { $in: lessonIds } },
+      ],
+    };
+  }
+
+  const materials = await LearningMaterial.find(filter)
     .populate("module", "title order")
     .populate("lesson", "title order")
     .populate("uploadedBy", "name email")
-    .sort({ createdAt: -1 });
+    .sort({ createdAt: -1 })
+    .lean();
+
+  const expiresAt = Math.floor(Date.now() / 1000) + 5 * 60;
+  return materials.map((material) => ({
+    ...material,
+    fileUrl: cloudinary.utils.private_download_url(
+      material.publicId,
+      material.fileType,
+      {
+        resource_type: "raw",
+        type: material.deliveryType || "upload",
+        expires_at: expiresAt,
+      }
+    ),
+  }));
 };
 
 // Delete Learning Material
 export const deleteMaterial = async (materialId, user) => {
+  if (!["instructor", "admin"].includes(user.role)) {
+    throw createError("You are not authorized to manage learning materials.", 403);
+  }
+
   const material = await LearningMaterial.findById(materialId);
 
   if (!material) {
@@ -182,10 +269,11 @@ export const deleteMaterial = async (materialId, user) => {
     throw createError("Course not found", 404);
   }
 
-  checkCourseAccess(course, user);
+  await checkCourseAccess(course, user);
 
   await cloudinary.uploader.destroy(material.publicId, {
     resource_type: "raw",
+    type: material.deliveryType || "upload",
   });
 
   await material.deleteOne();

@@ -1,0 +1,680 @@
+.ls-login-shell {
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 13% 36%, rgba(194, 189, 255, 0.15), transparent 33%),
+    radial-gradient(ellipse at 46% 83%, rgba(6, 182, 212, 0.07), transparent 30%),
+    #fff;
+}
+
+.ls-login-showcase {
+  isolation: isolate;
+  border-right: 1px solid rgba(226, 232, 240, 0.72);
+  background:
+    radial-gradient(ellipse at 80% 28%, rgba(201, 246, 250, 0.55), transparent 36%),
+    radial-gradient(ellipse at 16% 67%, rgba(211, 206, 255, 0.48), transparent 44%),
+    linear-gradient(135deg, #fbfcff 0%, #fff 60%, #f9fdff 100%);
+}
+
+.ls-login-mesh {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-image:
+    radial-gradient(rgba(99, 102, 241, 0.12) 0.7px, transparent 0.7px),
+    linear-gradient(120deg, transparent 40%, rgba(6, 182, 212, 0.035), transparent 75%);
+  background-position: center;
+  background-size: 22px 22px, 100% 100%;
+  mask-image: linear-gradient(to bottom, transparent 4%, black 35%, transparent 96%);
+  pointer-events: none;
+}
+
+.ls-login-brand {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 0.62rem;
+  color: #172033;
+  font-size: 1.05rem;
+  font-weight: 760;
+  letter-spacing: -0.05em;
+}
+
+.ls-login-brand > span:last-child > span {
+  color: #4f46e5;
+}
+
+.ls-login-brand-mark {
+  display: inline-grid;
+  width: 2.35rem;
+  height: 2.35rem;
+  place-items: center;
+  border: 1px solid #dfdefd;
+  border-radius: 0.78rem;
+  background: linear-gradient(145deg, #fff 12%, #eeefff 100%);
+  box-shadow: 0 5px 14px rgba(79, 70, 229, 0.11), inset 0 1px 0 #fff;
+  color: #554be0;
+}
+
+.ls-login-showcase-content {
+  position: relative;
+  width: min(100%, 670px);
+  margin: auto;
+  padding: 3.5rem 0 3rem;
+}
+
+.ls-login-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: 1px solid #e4e6f8;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.75);
+  padding: 0.47rem 0.75rem;
+  color: #5d57bc;
+  font-size: 0.65rem;
+  font-weight: 690;
+  letter-spacing: 0.03em;
+  box-shadow: 0 3px 10px rgba(48, 55, 105, 0.04);
+}
+
+.ls-login-kicker svg {
+  color: #06a9c3;
+}
+
+.ls-login-showcase h2 {
+  margin: 1.25rem 0 0;
+  color: #111b2f;
+  font-size: clamp(2.55rem, 4.1vw, 4.1rem);
+  font-weight: 730;
+  letter-spacing: -0.07em;
+  line-height: 1.04;
+}
+
+.ls-login-showcase h2 span {
+  background: linear-gradient(96deg, #5146df 3%, #5479e7 55%, #07a8c2 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+.ls-login-showcase-copy {
+  max-width: 500px;
+  margin: 0.9rem 0 0;
+  color: #5b687c;
+  font-size: 0.88rem;
+  line-height: 1.75;
+}
+
+.ls-login-previews {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.06fr 0.94fr;
+  align-items: center;
+  gap: 0.85rem;
+  margin-top: 2.25rem;
+}
+
+.ls-login-preview-card {
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.91);
+  box-shadow: 0 16px 38px rgba(23, 36, 71, 0.09), 0 2px 7px rgba(23, 36, 71, 0.035), inset 0 1px 0 #fff;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.ls-login-chat-card {
+  position: relative;
+  z-index: 1;
+  padding: 0.8rem;
+  animation: login-card-float 7s ease-in-out infinite;
+}
+
+.ls-login-preview-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.48rem;
+}
+
+.ls-login-preview-heading > span:nth-child(2),
+.ls-login-chart-heading > span:first-child {
+  display: grid;
+  gap: 0.14rem;
+}
+
+.ls-login-icon {
+  display: grid;
+  width: 1.8rem;
+  height: 1.8rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 0.62rem;
+}
+
+.ls-login-icon-indigo {
+  background: #eeedff;
+  color: #574ddc;
+}
+
+.ls-login-preview-heading strong,
+.ls-login-chart-heading strong {
+  color: #253249;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.ls-login-preview-heading small,
+.ls-login-chart-heading small {
+  color: #8a96a8;
+  font-size: 0.53rem;
+}
+
+.ls-login-status-dot {
+  width: 0.42rem;
+  height: 0.42rem;
+  margin-left: auto;
+  border-radius: 50%;
+  background: #19b88a;
+  box-shadow: 0 0 0 3px #e6f8f1;
+}
+
+.ls-login-chat-question {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  margin-top: 0.75rem;
+  color: #49576d;
+  font-size: 0.55rem;
+}
+
+.ls-login-chat-question > span {
+  display: grid;
+  width: 1.35rem;
+  height: 1.35rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #f7caa7, #d99375);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+  color: #fff;
+  font-size: 0.52rem;
+  font-weight: 700;
+}
+
+.ls-login-chat-answer {
+  display: flex;
+  gap: 0.42rem;
+  margin-top: 0.48rem;
+  border: 1px solid #edf0f5;
+  border-radius: 0.15rem 0.65rem 0.65rem 0.65rem;
+  background: #fbfcff;
+  padding: 0.53rem;
+}
+
+.ls-login-answer-icon {
+  display: grid;
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 0.4rem;
+  background: #eeedff;
+  color: #5c53d9;
+}
+
+.ls-login-chat-answer p {
+  margin: 0;
+  color: #657287;
+  font-size: 0.53rem;
+  line-height: 1.55;
+}
+
+.ls-login-chat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.55rem;
+}
+
+.ls-login-chat-actions span {
+  border: 1px solid #e8ecf3;
+  border-radius: 0.38rem;
+  padding: 0.25rem 0.38rem;
+  color: #78859a;
+  font-size: 0.48rem;
+}
+
+.ls-login-chart-card {
+  position: relative;
+  z-index: 2;
+  margin-top: 2.1rem;
+  padding: 0.8rem 0.72rem 0.62rem;
+  animation: login-card-float 8s ease-in-out -2.5s infinite;
+}
+
+.ls-login-chart-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.ls-login-preview-tag {
+  border: 1px solid #e7e7fa;
+  border-radius: 999px;
+  background: #f7f7ff;
+  padding: 0.22rem 0.36rem;
+  color: #6259c7;
+  font-size: 0.48rem;
+}
+
+.ls-login-chart {
+  height: 104px;
+  margin-top: 0.62rem;
+}
+
+.ls-login-chart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ls-login-chart-caption {
+  display: flex;
+  align-items: center;
+  gap: 0.32rem;
+  border-top: 1px solid #eff1f5;
+  padding-top: 0.48rem;
+  color: #8692a4;
+  font-size: 0.49rem;
+}
+
+.ls-login-chart-caption svg {
+  color: #4f46e5;
+}
+
+.ls-login-float-note {
+  position: absolute;
+  z-index: 4;
+  bottom: 0.35rem;
+  left: -1.1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
+  border: 1px solid #e4e8f0;
+  border-radius: 0.62rem;
+  background: rgba(255, 255, 255, 0.95);
+  padding: 0.42rem 0.55rem;
+  box-shadow: 0 7px 18px rgba(25, 38, 75, 0.08);
+  color: #56647a;
+  font-size: 0.52rem;
+  font-weight: 600;
+}
+
+.ls-login-float-note svg {
+  color: #584edb;
+}
+
+.ls-login-feature-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.15rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ls-login-feature-pills li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  padding: 0.4rem 0.55rem;
+  color: #657287;
+  font-size: 0.54rem;
+  font-weight: 550;
+  box-shadow: 0 3px 9px rgba(15, 23, 42, 0.035);
+}
+
+.ls-login-feature-pills li > span {
+  display: grid;
+  width: 1.15rem;
+  height: 1.15rem;
+  place-items: center;
+  border-radius: 50%;
+  background: #f0efff;
+  color: #5a51d3;
+}
+
+.ls-login-feature-pills li > svg {
+  color: #12a17a;
+}
+
+.ls-login-showcase-footer {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  margin: 0;
+  color: #7a879a;
+  font-size: 0.62rem;
+}
+
+.ls-login-footer-dot {
+  width: 0.38rem;
+  height: 0.38rem;
+  border-radius: 50%;
+  background: #13b891;
+  box-shadow: 0 0 0 3px rgba(19, 184, 145, 0.1);
+}
+
+.ls-login-main {
+  position: relative;
+  background:
+    radial-gradient(ellipse at 88% 10%, rgba(221, 246, 250, 0.2), transparent 30%),
+    #fff;
+}
+
+.ls-login-main-inner {
+  margin: auto;
+}
+
+.ls-login-mobile-brand {
+  display: none;
+}
+
+.ls-login-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-color: #e2e8f0;
+  box-shadow: 0 24px 65px rgba(15, 23, 42, 0.09), 0 4px 12px rgba(15, 23, 42, 0.035), inset 0 1px 0 #fff;
+}
+
+.ls-login-card-glow {
+  position: absolute;
+  z-index: -1;
+  top: -6rem;
+  right: -5rem;
+  width: 15rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(195, 196, 255, 0.23), rgba(220, 246, 250, 0.08) 43%, transparent 72%);
+  pointer-events: none;
+}
+
+.ls-login-card-content {
+  position: relative;
+}
+
+.ls-login-heading {
+  margin-bottom: 1.3rem;
+}
+
+.ls-login-shell .auth-eyebrow {
+  margin-bottom: 0.48rem;
+  color: #6970c6;
+  font-size: 0.61rem;
+  letter-spacing: 0.13em;
+}
+
+.ls-login-shell .auth-card-heading h1 {
+  color: #111b2d;
+  font-size: clamp(1.65rem, 3vw, 1.95rem);
+  font-weight: 720;
+  letter-spacing: -0.055em;
+}
+
+.ls-login-shell .auth-description {
+  margin-top: 0.45rem;
+  color: #647187;
+  font-size: 0.77rem;
+}
+
+.ls-login-shell .auth-role-tabs {
+  gap: 0.16rem;
+  margin-bottom: 1.3rem;
+  border-color: #e3e8f0;
+  border-radius: 0.78rem;
+  background: #f8fafc;
+  padding: 0.24rem;
+}
+
+.ls-login-shell .auth-role-tab {
+  min-height: 2.45rem;
+  gap: 0.35rem;
+  border-radius: 0.58rem;
+  color: #66748a;
+  font-size: 0.72rem;
+}
+
+.ls-login-shell .auth-role-tab:hover {
+  color: #4943bd;
+}
+
+.ls-login-shell .auth-role-tab.is-active {
+  color: #fff;
+}
+
+.ls-login-shell .auth-role-indicator {
+  top: 0.24rem;
+  bottom: 0.24rem;
+  left: 0.24rem;
+  width: calc((100% - 0.48rem) / 3);
+  border-radius: 0.58rem;
+  background: linear-gradient(105deg, #5548e7 0%, #4f46e5 64%, #378bd7 150%);
+  box-shadow: 0 4px 10px rgba(79, 70, 229, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.ls-login-shell .auth-form {
+  gap: 0.95rem;
+}
+
+.ls-login-shell .auth-field label {
+  margin-bottom: 0.4rem;
+  color: #334155;
+  font-size: 0.72rem;
+}
+
+.ls-login-shell .auth-input-wrap {
+  min-height: 2.9rem;
+  border-color: #dce3ed;
+  border-radius: 0.68rem;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025);
+}
+
+.ls-login-shell .auth-input-wrap:focus-within {
+  border-color: #8179ef;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.11), 0 3px 10px rgba(79, 70, 229, 0.06);
+}
+
+.ls-login-shell .auth-input-wrap > svg {
+  left: 0.8rem;
+  width: 16px;
+  color: #8c98aa;
+}
+
+.ls-login-shell .auth-input-wrap input {
+  height: 2.8rem;
+  padding-left: 2.5rem;
+  font-size: 0.76rem;
+}
+
+.ls-login-shell .auth-input-wrap input::placeholder {
+  color: #9aa5b5;
+}
+
+.ls-login-shell .auth-visibility {
+  right: 0.35rem;
+  width: 1.9rem;
+  height: 1.9rem;
+}
+
+.ls-login-shell .auth-text-link {
+  color: #554bd0;
+  font-size: 0.68rem;
+}
+
+.ls-login-shell .auth-text-link:hover {
+  color: #3730a3;
+}
+
+.ls-login-shell .auth-remember {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 0.48rem;
+  margin-top: 0.85rem;
+  color: #66748a;
+  font-size: 0.7rem;
+  cursor: pointer;
+}
+
+.ls-login-shell .auth-remember input {
+  width: 0.95rem;
+  height: 0.95rem;
+  margin: 0;
+  accent-color: #4f46e5;
+  cursor: pointer;
+}
+
+.ls-login-shell .auth-remember input:disabled {
+  cursor: not-allowed;
+}
+
+.ls-login-shell .auth-submit {
+  min-height: 2.9rem;
+  margin-top: 0.1rem;
+  border: 0;
+  border-radius: 0.68rem;
+  background: linear-gradient(105deg, #5548e7 0%, #4f46e5 64%, #3988d7 150%);
+  box-shadow: 0 8px 17px rgba(79, 70, 229, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  font-size: 0.77rem;
+  transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease;
+}
+
+.ls-login-shell .auth-submit:hover:not(:disabled) {
+  transform: translateY(-2px);
+  filter: saturate(1.08) brightness(1.03);
+  box-shadow: 0 12px 22px rgba(79, 70, 229, 0.29), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.ls-login-shell .auth-submit:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.ls-login-shell .auth-alert {
+  margin: 0 0 0.9rem;
+  border-radius: 0.65rem;
+  padding: 0.65rem 0.75rem;
+  font-size: 0.72rem;
+}
+
+.ls-login-shell .auth-switch {
+  margin-top: 1.1rem;
+  color: #7b8798;
+  font-size: 0.7rem;
+}
+
+.ls-login-shell .auth-admin-note {
+  max-width: 100%;
+}
+
+.ls-login-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 0.2rem 0;
+  color: #929daf;
+  font-size: 0.59rem;
+}
+
+@keyframes login-card-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@media (max-width: 1023px) {
+  .ls-login-showcase {
+    display: none;
+  }
+
+  .ls-login-main {
+    min-height: 100svh;
+    background:
+      radial-gradient(ellipse at 5% 12%, rgba(216, 211, 255, 0.28), transparent 35%),
+      radial-gradient(ellipse at 96% 94%, rgba(202, 243, 248, 0.25), transparent 33%),
+      #fff;
+  }
+
+  .ls-login-mobile-brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin: 0 auto 1.1rem;
+    padding: 0 0.2rem;
+  }
+
+  .ls-login-mobile-brand > span {
+    color: #8792a4;
+    font-size: 0.66rem;
+  }
+
+  .ls-login-card {
+    box-shadow: 0 22px 58px rgba(15, 23, 42, 0.085), 0 3px 10px rgba(15, 23, 42, 0.035), inset 0 1px 0 #fff;
+  }
+}
+
+@media (max-width: 480px) {
+  .ls-login-main {
+    padding: 1.2rem 0.8rem;
+  }
+
+  .ls-login-mobile-brand {
+    margin-bottom: 0.85rem;
+  }
+
+  .ls-login-card {
+    border-radius: 1.15rem;
+    padding: 1.25rem 1.05rem;
+  }
+
+  .ls-login-shell .auth-role-tabs {
+    margin-bottom: 1.05rem;
+  }
+
+  .ls-login-shell .auth-role-tab {
+    min-height: 2.3rem;
+    gap: 0.25rem;
+    font-size: 0.66rem;
+  }
+
+  .ls-login-shell .auth-role-tab svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .ls-login-footer {
+    font-size: 0.55rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ls-login-shell *,
+  .ls-login-shell *::before,
+  .ls-login-shell *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

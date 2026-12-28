@@ -40,20 +40,40 @@ router.use(protect);
  *         application/json:
  *           schema:
  *             type: object
+ *             required:
+ *               - recipient
+ *               - title
+ *               - message
  *             properties:
- *               userId:
+ *               recipient:
  *                 type: string
+ *                 example: 65a123456789abcdef123456
  *               title:
  *                 type: string
+ *                 maxLength: 150
  *                 example: New course available
  *               message:
  *                 type: string
+ *                 maxLength: 1000
  *                 example: A new Java course has been published.
  *               type:
  *                 type: string
+ *                 enum: [course, quiz, announcement, system, general]
+ *                 default: general
+ *               relatedId:
+ *                 type: string
+ *                 nullable: true
+ *               relatedModel:
+ *                 type: string
+ *                 enum: [Course, Quiz, Announcement]
+ *                 nullable: true
  *     responses:
  *       201:
  *         description: Notification created successfully
+ *       400:
+ *         description: Invalid notification data
+ *       401:
+ *         description: Unauthorized
  *       403:
  *         description: Instructor or admin access required
  */
@@ -71,9 +91,25 @@ router.post(
  *     tags: [Notifications]
  *     security:
  *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 50
+ *           default: 10
  *     responses:
  *       200:
  *         description: Notifications retrieved successfully
+ *       400:
+ *         description: Invalid pagination values
  *       401:
  *         description: Unauthorized
  */
@@ -115,6 +151,10 @@ router.patch(
  *     responses:
  *       200:
  *         description: Notification marked as read
+ *       400:
+ *         description: Invalid notification ID
+ *       401:
+ *         description: Unauthorized
  *       404:
  *         description: Notification not found
  */
@@ -140,6 +180,10 @@ router.patch(
  *     responses:
  *       200:
  *         description: Notification deleted successfully
+ *       400:
+ *         description: Invalid notification ID
+ *       401:
+ *         description: Unauthorized
  *       404:
  *         description: Notification not found
  */

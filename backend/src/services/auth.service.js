@@ -10,11 +10,11 @@ import {
   verifyRefreshToken,
 } from "../utils/token.utils.js";
 
-import { sendPasswordResetEmail } from "./email.service.js";
+import { sendPasswordResetEmail, sendVerificationEmail } from "./email.service.js";
 
 // REGISTER USER
 
-export const registerUser = async ({ name, email, password }) => {
+export const registerUser = async ({ name, email, password, role = "student" }) => {
   const existingUser = await User.findOne({ email });
 
   if (existingUser) {
@@ -32,37 +32,53 @@ export const registerUser = async ({ name, email, password }) => {
     name,
     email,
     password: hashedPassword,
-    role: "student",
+    role,
     isEmailVerified: false,
     emailVerificationToken: hashedVerificationToken,
     emailVerificationExpires: new Date(Date.now() + 24 * 60 * 60 * 1000),
   });
 
-  return { user, verificationToken };
+  const verificationSent = await deliverVerification(user, verificationToken);
+  return { user, verificationSent };
 };
+
+async function deliverVerification(user, verificationToken) {
+  try {
+    const delivery = await sendVerificationEmail({
+      email: user.email,
+      name: user.name,
+      verificationToken,
+    });
+    if (delivery.sent) return true;
+  } catch {
+    console.error("Verification email delivery failed.");
+  }
+  // Permit a retry after the next password-authenticated sign-in.
+  await User.updateOne(
+    { _id: user._id, emailVerificationToken: hashToken(verificationToken) },
+    { $unset: { emailVerificationToken: 1, emailVerificationExpires: 1 } }
+  );
+  return false;
+}
 
 // VERIFY USER EMAIL
 
 export const verifyUserEmail = async (token) => {
   const hashedToken = hashToken(token);
 
-  const user = await User.findOne({
+  const user = await User.findOneAndUpdate({
     emailVerificationToken: hashedToken,
     emailVerificationExpires: { $gt: new Date() },
     isEmailVerified: false,
-  }).select("+emailVerificationToken +emailVerificationExpires");
+  }, {
+    $set: { isEmailVerified: true, emailVerificationToken: null, emailVerificationExpires: null },
+  }, { new: true });
 
   if (!user) {
     const error = new Error("Invalid or expired verification token");
     error.statusCode = 400;
     throw error;
   }
-
-  user.isEmailVerified = true;
-  user.emailVerificationToken = null;
-  user.emailVerificationExpires = null;
-
-  await user.save();
 
   return {
     id: user._id,
@@ -75,7 +91,7 @@ export const verifyUserEmail = async (token) => {
 
 // LOGIN USER
 
-export const loginUser = async ({ email, password }) => {
+export const loginUser = async ({ email, password, role, rememberMe = false }) => {
   const user = await User.findOne({ email }).select("+password");
 
   if (!user) {
@@ -92,8 +108,8 @@ export const loginUser = async ({ email, password }) => {
     throw error;
   }
 
-  if (!user.isEmailVerified) {
-    const error = new Error("Please verify your email before login");
+  if (role && user.role !== role) {
+    const error = new Error(`This account is registered as ${user.role}. Select the matching role to sign in.`);
     error.statusCode = 403;
     throw error;
   }
@@ -104,8 +120,24 @@ export const loginUser = async ({ email, password }) => {
     throw error;
   }
 
+  if (!user.isEmailVerified) {
+    const token = crypto.randomBytes(32).toString("hex");
+    const issued = await User.findOneAndUpdate({
+      _id: user._id, isEmailVerified: false,
+      $or: [{ emailVerificationExpires: null }, { emailVerificationExpires: { $lte: new Date() } }],
+    }, {
+      $set: { emailVerificationToken: hashToken(token), emailVerificationExpires: new Date(Date.now() + 86400000) },
+    });
+    const failed = issued && !(await deliverVerification(user, token));
+    const error = new Error(failed
+      ? "Verification email could not be sent. Try signing in again later."
+      : "Please verify your email before login. Check your inbox and spam folder.");
+    error.statusCode = 403;
+    throw error;
+  }
+
   const accessToken = generateAccessToken(user);
-  const refreshToken = generateRefreshToken(user);
+  const refreshToken = generateRefreshToken(user, rememberMe);
 
   user.refreshTokenHash = hashToken(refreshToken);
   await user.save();
@@ -163,7 +195,7 @@ export const refreshUserToken = async (refreshToken) => {
   }
 
   const newAccessToken = generateAccessToken(user);
-  const newRefreshToken = generateRefreshToken(user);
+  const newRefreshToken = generateRefreshToken(user, decoded.rememberMe === true);
   const newTokenHash = hashToken(newRefreshToken);
 
   const updatedUser = await User.findOneAndUpdate(
@@ -239,13 +271,13 @@ export const forgotPasswordUser = async (email) => {
       name: user.name,
       resetToken,
     });
-  } catch (error) {
-    // Invalidate the token if email delivery fails.
-    user.passwordResetToken = null;
-    user.passwordResetExpires = null;
-    await user.save();
-
-    throw error;
+  } catch {
+    // Keep the response identical for registered and unknown addresses.
+    await User.updateOne(
+      { _id: user._id, passwordResetToken: resetTokenHash },
+      { $unset: { passwordResetToken: 1, passwordResetExpires: 1 } }
+    );
+    console.error("Password reset email delivery failed.");
   }
 };
 

@@ -1,5 +1,8 @@
 
 import mongoose from "mongoose";
+import { getLessonById } from "../services/lesson.service.js";
+import { summarizeLecture } from "../services/lectureSummary.service.js";
+import { localPractice } from "../services/localPractice.js";
 
 import {
   generateSummary,
@@ -15,7 +18,16 @@ import {
   generateQuestionsSchema,
   answerCourseQuestionSchema,
   sendConversationMessageSchema,
+  generateAIDraftSchema,
+  updateAIDraftSchema,
 } from "../validators/ai.validator.js";
+import {
+  generateAndSaveAIDraft,
+  getInstructorAIDrafts,
+  getInstructorAIDraftById,
+  updateInstructorAIDraft,
+  deleteInstructorAIDraft,
+} from "../services/aiDraft.service.js";
 
 import {
   createConversation,
@@ -26,9 +38,29 @@ import {
 } from "../services/aiConversation.service.js";
 
 import LearningMaterial from "../models/LearningMaterial.js";
+import Course from "../models/Course.js";
+import Module from "../models/Module.js";
+import Lesson from "../models/Lesson.js";
 import Enrollment from "../models/Enrollment.js";
+import {
+  getStudentAIAnalytics,
+} from "../services/aiAnalytics.service.js";
 
 // Generate document summary
+export const lessonSummaryController = async (req, res, next) => {
+  try {
+    if (!mongoose.isObjectIdOrHexString(req.params.lessonId)) {
+      return res.status(400).json({ success: false, message: "Invalid lesson ID." });
+    }
+    // Resolve the published lesson through the same enrollment checks as playback.
+    const lesson = await getLessonById(req.params.lessonId, req.user);
+    const data = await summarizeLecture(lesson);
+    return res.json({ success: true, data });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 export const summarizeController = async (req, res, next) => {
   try {
     const validation = summarizeSchema.safeParse(req.body);
@@ -41,7 +73,7 @@ export const summarizeController = async (req, res, next) => {
       });
     }
 
-    const summary = await generateSummary(validation.data.text);
+    const summary = await generateSummary(validation.data.text, validation.data.courseTitle);
 
     return res.status(200).json({
       success: true,
@@ -92,7 +124,16 @@ export const generateQuestionsController = async (req, res, next) => {
       });
     }
 
-    const questions = await generateQuizQuestions(validation.data);
+    let questions;
+    let source = "gemini";
+    try {
+      questions = await generateQuizQuestions(validation.data);
+    } catch (error) {
+      if (!(error.providerStatus >= 500)) throw error;
+      questions = localPractice(validation.data);
+      if (!questions) throw error;
+      source = "local";
+    }
 
     return res.status(200).json({
       success: true,
@@ -100,6 +141,7 @@ export const generateQuestionsController = async (req, res, next) => {
       data: {
         questions,
         totalQuestions: questions.length,
+        source,
       },
     });
   } catch (error) {
@@ -341,6 +383,22 @@ export const archiveConversationController = async (
 };
 
 // SEND MESSAGE AND SAVE AI RESPONSE
+async function publishedCourseContext(courseId) {
+  const course = await Course.findOne({ _id: courseId, status: "published" })
+    .select("title description").lean();
+  if (!course) return null;
+
+  const moduleIds = await Module.distinct("_id", { course: courseId, isPublished: true });
+  const lessons = await Lesson.find({
+    module: { $in: moduleIds },
+    isPublished: true,
+  }).select("title description content").sort({ order: 1 }).limit(50).lean();
+
+  return [course, ...lessons]
+    .map(({ title, description, content }) => [title, description, content].filter(Boolean).join("\n"))
+    .join("\n\n").slice(0, 30000);
+}
+
 export const sendConversationMessageController = async (
   req,
   res,
@@ -393,6 +451,7 @@ export const sendConversationMessageController = async (
       material = await LearningMaterial.findOne({
         course: conversation.course._id || conversation.course,
         isPublished: true,
+        extractedText: /\S/,
       })
         .select("course extractedText title")
         .sort({ createdAt: -1 })
@@ -404,7 +463,7 @@ export const sendConversationMessageController = async (
       });
     }
 
-    if (!material) {
+    if (materialId && !material) {
       return res.status(404).json({
         success: false,
         message: "Published learning material not found.",
@@ -416,7 +475,7 @@ export const sendConversationMessageController = async (
       conversation.course?._id || conversation.course;
 
     if (
-      conversationCourseId &&
+      material && conversationCourseId &&
       conversationCourseId.toString() !== material.course.toString()
     ) {
       return res.status(403).json({
@@ -426,9 +485,10 @@ export const sendConversationMessageController = async (
     }
 
     // Verify student enrollment.
+    const courseId = material?.course ?? conversationCourseId;
     const enrollment = await Enrollment.findOne({
       student: req.user.id,
-      course: material.course,
+      course: courseId,
       status: { $in: ["active", "completed"] },
     }).lean();
 
@@ -439,7 +499,8 @@ export const sendConversationMessageController = async (
       });
     }
 
-    if (!material.extractedText?.trim()) {
+    const content = material ? material.extractedText : await publishedCourseContext(courseId);
+    if (!content?.trim()) {
       return res.status(400).json({
         success: false,
         message: "No readable text is available in this material.",
@@ -455,11 +516,10 @@ export const sendConversationMessageController = async (
       : [];
 
     // Generate an answer using learning material and conversation history.
-    const answer = await answerWithConversationContext({
-      question,
-      content: material.extractedText,
-      history,
-    });
+    const greeting = /^(hi+|hey+|hello+)[!.?]*$/i.test(question);
+    const answer = greeting
+      ? "Hi! Which topic from this course would you like to explore?"
+      : await answerWithConversationContext({ question, content, history });
 
     // Save the new question and AI answer.
     const updatedConversation = await addConversationExchange({
@@ -467,7 +527,7 @@ export const sendConversationMessageController = async (
       studentId: req.user.id,
       question,
       answer,
-      materialId: material._id,
+      materialId: greeting ? null : material?._id,
     });
 
     return res.status(200).json({
@@ -475,15 +535,141 @@ export const sendConversationMessageController = async (
       message: "Message and AI response saved successfully",
       data: {
         conversationId: updatedConversation._id,
-        material: {
-          id: material._id,
-          title: material.title,
-        },
+        material: !greeting && material ? { id: material._id, title: material.title } : null,
         question,
         answer,
       },
     });
   } catch (error) {
     next(error);
+  }
+};
+// GET STUDENT AI PERFORMANCE ANALYTICS
+export const getStudentAIAnalyticsController = async (
+  req,
+  res,
+  next
+) => {
+  try {
+    const analytics = await getStudentAIAnalytics(req.user.id);
+
+    return res.status(200).json({
+      success: true,
+      message: "Student AI analytics fetched successfully",
+      data: analytics,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// GENERATE AND SAVE AI QUESTION DRAFT FROM MATERIAL
+export const generateAIDraftController = async (req, res, next) => {
+  try {
+    const validation = generateAIDraftSchema.safeParse(req.body);
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: validation.error.issues[0]?.message || "Validation failed",
+        errors: validation.error.issues,
+      });
+    }
+
+    const draft = await generateAndSaveAIDraft({
+      instructorId: req.user.id,
+      role: req.user.role,
+      ...validation.data,
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "AI question draft generated and saved for review",
+      data: { draft },
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const getInstructorAIDraftsController = async (req, res, next) => {
+  try {
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 15));
+    const result = await getInstructorAIDrafts({
+      userId: req.user.id,
+      role: req.user.role,
+      page,
+      limit,
+    });
+
+    return res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const getInstructorAIDraftByIdController = async (req, res, next) => {
+  try {
+    const draft = await getInstructorAIDraftById({
+      draftId: req.params.id,
+      userId: req.user.id,
+      role: req.user.role,
+    });
+
+    return res.status(200).json({
+      success: true,
+      data: { draft },
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const updateInstructorAIDraftController = async (req, res, next) => {
+  try {
+    const validation = updateAIDraftSchema.safeParse(req.body);
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: validation.error.issues[0]?.message || "Validation failed",
+        errors: validation.error.issues,
+      });
+    }
+
+    const draft = await updateInstructorAIDraft({
+      draftId: req.params.id,
+      userId: req.user.id,
+      role: req.user.role,
+      questions: validation.data.questions,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "AI question draft updated successfully",
+      data: { draft },
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const deleteInstructorAIDraftController = async (req, res, next) => {
+  try {
+    const result = await deleteInstructorAIDraft({
+      draftId: req.params.id,
+      userId: req.user.id,
+      role: req.user.role,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "AI question draft deleted successfully",
+      data: result,
+    });
+  } catch (error) {
+    return next(error);
   }
 };

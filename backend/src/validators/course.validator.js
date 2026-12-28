@@ -15,6 +15,22 @@ export const createCourseSchema = z
       .min(10, "Description must be at least 10 characters")
       .max(3000, "Description cannot exceed 3000 characters"),
 
+    shortDescription: z
+      .string()
+      .trim()
+      .max(300, "Short description cannot exceed 300 characters")
+      .default(""),
+
+    learningObjectives: z
+      .array(z.string().trim().min(3).max(300))
+      .max(20)
+      .default([]),
+
+    prerequisites: z
+      .array(z.string().trim().min(3).max(300))
+      .max(20)
+      .default([]),
+
     category: z
       .string()
       .trim()
@@ -41,5 +57,9 @@ export const createCourseSchema = z
   .strict();
 
 export const updateCourseSchema = createCourseSchema
+  .extend({
+    status: z.enum(["draft", "pending", "published", "rejected", "archived"]).optional(),
+    rejectionReason: z.string().trim().max(1000).optional(),
+  })
   .partial()
   .strict();

@@ -3,6 +3,7 @@ import express from "express";
 
 import {
   summarizeController,
+  lessonSummaryController,
   explainTopicController,
   generateQuestionsController,
   answerCourseQuestionController,
@@ -11,9 +12,15 @@ import {
   getConversationByIdController,
   archiveConversationController,
   sendConversationMessageController,
+  getStudentAIAnalyticsController,
+  generateAIDraftController,
+  getInstructorAIDraftsController,
+  getInstructorAIDraftByIdController,
+  updateInstructorAIDraftController,
+  deleteInstructorAIDraftController,
 } from "../controllers/ai.controller.js";
 
-import { protect } from "../middleware/auth.middleware.js";
+import { protect, authorize } from "../middleware/auth.middleware.js";
 
 const router = express.Router();
 
@@ -52,6 +59,7 @@ router.use(protect);
  *         description: Invalid request
  */
 router.post("/summarize", summarizeController);
+router.post("/lessons/:lessonId/summary", authorize("student"), lessonSummaryController);
 
 /**
  * @swagger
@@ -251,5 +259,29 @@ router.post(
   "/conversations/:id/messages",
   sendConversationMessageController
 );
+/**
+ * @swagger
+ * /api/ai/analytics:
+ *   get:
+ *     summary: Get student AI performance analytics
+ *     tags: [AI Learning]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Student AI analytics fetched successfully
+ *       401:
+ *         description: Authentication required
+ */
+router.get(
+  "/analytics",
+  getStudentAIAnalyticsController
+);
+
+router.post("/drafts", authorize("instructor", "admin"), generateAIDraftController);
+router.get("/drafts", authorize("instructor", "admin"), getInstructorAIDraftsController);
+router.get("/drafts/:id", authorize("instructor", "admin"), getInstructorAIDraftByIdController);
+router.patch("/drafts/:id", authorize("instructor", "admin"), updateInstructorAIDraftController);
+router.delete("/drafts/:id", authorize("instructor", "admin"), deleteInstructorAIDraftController);
 
 export default router;

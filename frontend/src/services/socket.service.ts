@@ -1,9 +1,9 @@
 
 import { io, Socket } from "socket.io-client";
 
-const SOCKET_URL = (
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api"
-).replace(/\/api\/?$/, "");
+import { apiUrl } from "./apiUrl";
+
+const SOCKET_URL = new URL(apiUrl, window.location.origin).origin;
 
 let socket: Socket | null = null;
 
@@ -19,10 +19,14 @@ export const connectSocket = (accessToken?: string): Socket | null => {
 
   // Update authentication on an existing socket.
   if (socket) {
+    if (socket.connected && typeof socket.auth !== "function" && socket.auth.accessToken === token) {
+      return socket;
+    }
     socket.auth = { accessToken: token };
 
     if (socket.connected) {
       socket.disconnect().connect();
+      window.dispatchEvent(new CustomEvent("app:socket-ready", { detail: socket }));
       return socket;
     }
 
@@ -30,6 +34,7 @@ export const connectSocket = (accessToken?: string): Socket | null => {
       socket.connect();
     }
 
+    window.dispatchEvent(new CustomEvent("app:socket-ready", { detail: socket }));
     return socket;
   }
 
@@ -52,6 +57,8 @@ export const connectSocket = (accessToken?: string): Socket | null => {
   socket.on("disconnect", (reason) => {
     console.log("Socket disconnected:", reason);
   });
+
+  window.dispatchEvent(new CustomEvent("app:socket-ready", { detail: socket }));
 
   return socket;
 };

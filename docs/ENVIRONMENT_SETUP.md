@@ -1,7 +1,7 @@
 
 # Environment Configuration Guide
 
-This document explains the environment variables required to run the AI Learning Platform.
+This document explains the environment variables required to run LearnSphere.
 
 ## 1. Backend Environment Variables
 
@@ -15,7 +15,8 @@ File: `backend/.env`
 | CLIENT_URL | Frontend application URL |
 | JWT_ACCESS_SECRET | Access token signing secret |
 | JWT_REFRESH_SECRET | Refresh token signing secret |
-| OPENAI_API_KEY | OpenAI API authentication |
+| GEMINI_API_KEY | Google Gemini API authentication |
+| GEMINI_MODEL | Gemini model name (defaults to `gemini-3.5-flash-lite`) |
 | SMTP_HOST | SMTP server hostname |
 | SMTP_PORT | SMTP server port |
 | SMTP_USER | SMTP email username |
@@ -49,7 +50,7 @@ VITE_API_BASE_URL=http://localhost:5000/api
 - Never share database passwords.
 - Never expose JWT secrets.
 - Never expose SMTP app passwords.
-- Never expose OpenAI API keys.
+- Never expose Gemini API keys.
 - Use separate secrets for development and production.
 - Rotate credentials immediately if exposed.
 - Use environment variables for all sensitive configuration.

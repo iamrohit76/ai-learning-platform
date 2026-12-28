@@ -30,7 +30,7 @@ const authorizeCourseInstructor = async (req, res, next) => {
     // Instructors can manage only their own courses.
     if (
       req.user.role === "instructor" &&
-      course.instructor.toString() === req.user._id.toString()
+      course.instructor.toString() === req.user.id.toString()
     ) {
       req.course = course;
       return next();

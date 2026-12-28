@@ -14,14 +14,18 @@ export const generateAccessToken = (user) => {
   );
 };
 
-export const generateRefreshToken = (user) => {
+export const generateRefreshToken = (user, rememberMe = false) => {
   return jwt.sign(
     {
       sub: user._id.toString(),
+      rememberMe,
     },
     process.env.JWT_REFRESH_SECRET,
     {
-      expiresIn: process.env.JWT_REFRESH_EXPIRES_IN || "7d",
+      expiresIn: rememberMe
+        ? "30d"
+        : process.env.JWT_REFRESH_EXPIRES_IN || "7d",
+      jwtid: crypto.randomUUID(),
     }
   );
 };

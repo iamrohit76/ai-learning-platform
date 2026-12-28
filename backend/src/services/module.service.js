@@ -2,6 +2,9 @@
 import Module from "../models/Module.js";
 import Course from "../models/Course.js";
 import Enrollment from "../models/Enrollment.js";
+import Lesson from "../models/Lesson.js";
+import LearningMaterial from "../models/LearningMaterial.js";
+import { reorderOrderedRecords } from "../utils/reorderOrderedRecords.js";
 
 const createError = (message, statusCode) => {
   const error = new Error(message);
@@ -131,7 +134,23 @@ export const updateModule = async (moduleId, moduleData, user) => {
 
   checkCourseManagementAccess(course, user);
 
-  Object.assign(module, moduleData);
+  if (moduleData.order !== undefined && moduleData.order !== module.order) {
+    const modules = await Module.find({ course: course._id })
+      .sort({ order: 1 })
+      .lean();
+    await reorderOrderedRecords({
+      Model: Module,
+      scope: { course: course._id },
+      records: modules,
+      movedId: module._id,
+      nextOrder: moduleData.order,
+    });
+    module.order = moduleData.order;
+  }
+
+  const updateData = { ...moduleData };
+  delete updateData.order;
+  Object.assign(module, updateData);
   await module.save();
 
   return module;
@@ -152,6 +171,17 @@ export const deleteModule = async (moduleId, user) => {
   }
 
   checkCourseManagementAccess(course, user);
+
+  const [hasLessons, hasMaterials] = await Promise.all([
+    Lesson.exists({ module: module._id }),
+    LearningMaterial.exists({ module: module._id }),
+  ]);
+  if (hasLessons || hasMaterials) {
+    throw createError(
+      "Modules with lessons or learning materials cannot be deleted. Remove their content first.",
+      409
+    );
+  }
 
   await module.deleteOne();
 

@@ -56,6 +56,7 @@ const userSchema = new mongoose.Schema(
     },
 
     profile: {
+      studyTrack: { type: String, trim: true, maxlength: 120, default: "" },
       avatar: {
         type: String,
         default: "",

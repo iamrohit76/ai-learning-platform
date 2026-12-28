@@ -1,6 +1,15 @@
 
 import { z } from "zod";
 
+const publishedFlag = z.preprocess(
+  (value) => {
+    if (value === "true") return true;
+    if (value === "false") return false;
+    return value;
+  },
+  z.boolean()
+);
+
 export const createMaterialSchema = z
   .object({
     title: z
@@ -29,6 +38,17 @@ export const createMaterialSchema = z
       .regex(/^[0-9a-fA-F]{24}$/, "Invalid lesson ID")
       .optional(),
 
-    isPublished: z.boolean().default(false),
+    isPublished: publishedFlag.default(false),
   })
   .strict();
+
+export const updateMaterialSchema = z
+  .object({
+    title: z.string().trim().min(2).max(150).optional(),
+    description: z.string().trim().max(1000).optional(),
+    isPublished: publishedFlag.optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, {
+    message: "Provide at least one material field to update.",
+  });

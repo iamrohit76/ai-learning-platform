@@ -1,7 +1,7 @@
 
 import { z } from "zod";
 
-export const createLessonSchema = z
+const lessonFieldsSchema = z
   .object({
     title: z
       .string()
@@ -42,9 +42,23 @@ export const createLessonSchema = z
       .int("Lesson order must be an integer")
       .min(1, "Lesson order must be at least 1")
       .max(1000, "Lesson order cannot exceed 1000"),
+
+    isPublished: z.boolean().optional().default(false),
   })
   .strict();
 
-export const updateLessonSchema = createLessonSchema
+export const createLessonSchema = lessonFieldsSchema.superRefine(
+  (lesson, context) => {
+    if (!lesson.content.trim() && !lesson.videoUrl.trim()) {
+      context.addIssue({
+        code: "custom",
+        path: ["content"],
+        message: "A lesson must include written content or a video URL.",
+      });
+    }
+  }
+);
+
+export const updateLessonSchema = lessonFieldsSchema
   .partial()
   .strict();

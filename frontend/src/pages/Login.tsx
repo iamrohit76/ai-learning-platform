@@ -1,17 +1,80 @@
-
-import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useState, type FormEvent, type KeyboardEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
+import {
+  ArrowRight,
+  BookOpen,
+  Eye,
+  EyeOff,
+  GraduationCap,
+  LockKeyhole,
+  Mail,
+  ShieldCheck,
+} from "lucide-react";
+
+import LoginLayout from "../components/auth/LoginLayout";
 import { loginUser } from "../services/auth.service";
+import { storeAuthSession } from "../services/authStorage";
 import { connectSocket } from "../services/socket.service";
+
+type Role = "student" | "instructor" | "admin";
+
+const roles: Role[] = ["student", "instructor", "admin"];
+const roleCopy: Record<Role, { description: string }> = {
+  student: {
+    description: "Sign in to continue your learning journey.",
+  },
+  instructor: {
+    description: "Sign in to inspire learners and manage your courses.",
+  },
+  admin: {
+    description: "Sign in to securely manage your LearnSphere platform.",
+  },
+};
+
+const roleIcon = {
+  student: GraduationCap,
+  instructor: BookOpen,
+  admin: ShieldCheck,
+} satisfies Record<Role, typeof GraduationCap>;
 
 function Login() {
   const navigate = useNavigate();
-
+  const { state, search } = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [role, setRole] = useState<Role>(() => {
+    const portal = new URLSearchParams(search).get("portal");
+    return portal === "admin" || portal === "instructor" ? portal : "student";
+  });
+
+  const selectRole = (nextRole: Role) => {
+    setRole(nextRole);
+    setError("");
+  };
+
+  const handleRoleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const currentIndex = roles.indexOf(role);
+    const nextIndex = event.key === "ArrowRight" || event.key === "ArrowDown"
+      ? (currentIndex + 1) % roles.length
+      : event.key === "ArrowLeft" || event.key === "ArrowUp"
+        ? (currentIndex + roles.length - 1) % roles.length
+        : event.key === "Home"
+          ? 0
+          : event.key === "End"
+            ? roles.length - 1
+            : -1;
+
+    if (nextIndex >= 0) {
+      event.preventDefault();
+      selectRole(roles[nextIndex]);
+      document.getElementById(`role-${roles[nextIndex]}`)?.focus();
+    }
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -25,7 +88,7 @@ function Login() {
     try {
       setLoading(true);
 
-      const response = await loginUser(email.trim(), password);
+      const response = await loginUser(email.trim(), password, role, rememberMe);
 
       if (!response.success || !response.data) {
         setError(response.message || "Login failed. Please try again.");
@@ -39,20 +102,24 @@ function Login() {
         return;
       }
 
-      // Store authentication data
-      sessionStorage.setItem("accessToken", accessToken);
-      sessionStorage.setItem("refreshToken", refreshToken);
-      sessionStorage.setItem("user", JSON.stringify(user));
+      if (user.role !== role) {
+        setError(`This account is registered as ${user.role}. Select the matching role to sign in.`);
+        return;
+      }
 
-      // Establish authenticated Socket.IO connection
+      storeAuthSession(user, { accessToken, refreshToken }, rememberMe);
+      window.dispatchEvent(new Event("auth-change"));
       connectSocket(accessToken);
 
-      navigate("/dashboard", { replace: true });
+      const from = state?.from;
+      const allowed = typeof from === "string" && from.startsWith("/" + role + "/")
+        && !from.includes("\\") && new URL(from, window.location.origin).pathname.startsWith("/" + role + "/");
+      navigate(allowed ? from : "/" + role + "/dashboard", { replace: true });
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {
         setError(
-          err.response?.data?.message ||
-          "Unable to login. Please check your credentials."
+          err.response?.data?.errors?.[0]?.message || err.response?.data?.message ||
+          "Unable to sign in. Please check your credentials and try again.",
         );
       } else {
         setError("Something went wrong. Please try again.");
@@ -62,95 +129,136 @@ function Login() {
     }
   };
 
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-10">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-lg">
-        <div className="mb-8 text-center">
-          <h1 className="text-3xl font-bold text-slate-900">
-            Welcome Back
-          </h1>
-          <p className="mt-2 text-sm text-slate-500">
-            Login to continue your learning journey.
-          </p>
-        </div>
-
-        {error && (
-          <div
-            role="alert"
-            className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-          >
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <div>
-            <label
-              htmlFor="email"
-              className="mb-2 block text-sm font-medium text-slate-700"
-            >
-              Email Address
-            </label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="Enter your email"
-              autoComplete="email"
-              required
-              className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="password"
-              className="mb-2 block text-sm font-medium text-slate-700"
-            >
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="Enter your password"
-              autoComplete="current-password"
-              required
-              className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-            />
-          </div>
-
-          <div className="flex justify-end">
-            <Link
-              to="/forgot-password"
-              className="text-sm font-medium text-blue-600 hover:text-blue-700"
-            >
-              Forgot Password?
-            </Link>
-          </div>
-
+  const roleTabs = (
+    <div className="auth-role-tabs" role="tablist" aria-label="Choose account type">
+      {roles.map((item) => {
+        const Icon = roleIcon[item];
+        return (
           <button
-            type="submit"
+            id={`role-${item}`}
+            key={item}
+            type="button"
+            role="tab"
+            aria-selected={role === item}
+            aria-controls="login-panel"
+            tabIndex={role === item ? 0 : -1}
             disabled={loading}
-            className="w-full rounded-lg bg-blue-600 px-4 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            onClick={() => selectRole(item)}
+            onKeyDown={handleRoleKeyDown}
+            className={`auth-role-tab${role === item ? " is-active" : ""}`}
           >
-            {loading ? "Logging in..." : "Login"}
+            <Icon size={17} aria-hidden="true" />
+            <span>{item[0].toUpperCase() + item.slice(1)}</span>
+          </button>
+        );
+      })}
+      <span className={`auth-role-indicator auth-role-indicator--${role}`} aria-hidden="true" />
+    </div>
+  );
+
+  return (
+    <LoginLayout
+      eyebrow="SIGN IN TO LEARNSPHERE"
+      title="Welcome Back!"
+      description={roleCopy[role].description}
+      header={roleTabs}
+    >
+      <div id="login-panel" role="tabpanel" aria-labelledby={`role-${role}`}>
+        {error && <div className="auth-alert" role="alert">{error}</div>}
+
+        <form onSubmit={handleSubmit} className="auth-form">
+          <div className="auth-field">
+            <label htmlFor="email">Email address</label>
+            <div className="auth-input-wrap">
+              <Mail size={18} aria-hidden="true" />
+              <input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="you@example.com"
+                autoComplete="email"
+                autoCapitalize="none"
+                spellCheck={false}
+                required
+                disabled={loading}
+              />
+            </div>
+          </div>
+
+          <div className="auth-field">
+            <div className="auth-label-row">
+              <label htmlFor="password">Password</label>
+              <Link to="/forgot-password" className="auth-text-link">Forgot password?</Link>
+            </div>
+            <div className="auth-input-wrap">
+              <LockKeyhole size={18} aria-hidden="true" />
+              <input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Enter your password"
+                autoComplete="current-password"
+                required
+                disabled={loading}
+              />
+              <button
+                className="auth-visibility"
+                type="button"
+                onClick={() => setShowPassword((visible) => !visible)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                disabled={loading}
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+          </div>
+
+          <label className="auth-remember" htmlFor="remember-me">
+            <input
+              id="remember-me"
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(event) => setRememberMe(event.target.checked)}
+              disabled={loading}
+            />
+            <span>Remember me for 30 days</span>
+          </label>
+
+          <button className="auth-submit" type="submit" disabled={loading}>
+            {loading ? (
+              <>
+                <span className="auth-spinner" aria-hidden="true" />
+                Signing in…
+              </>
+            ) : (
+              <>
+                Sign In as {role[0].toUpperCase() + role.slice(1)}
+                <ArrowRight size={18} aria-hidden="true" />
+              </>
+            )}
           </button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-slate-600">
-          Don't have an account?{" "}
-          <Link
-            to="/register"
-            className="font-semibold text-blue-600 hover:text-blue-700"
-          >
-            Register
-          </Link>
-        </p>
+        {role === "admin" ? (
+          <p className="auth-switch auth-admin-note">
+            Administrator accounts are created securely by your platform administrator.
+          </p>
+        ) : role === "instructor" ? (
+          <p className="auth-switch">
+            New to LearnSphere?{" "}
+            <Link to="/register?role=instructor" className="auth-text-link">Create instructor account <ArrowRight size={14} /></Link>
+          </p>
+        ) : (
+          <p className="auth-switch">
+            New to LearnSphere?{" "}
+            <Link to="/register" className="auth-text-link">Create an account <ArrowRight size={14} /></Link>
+          </p>
+        )}
       </div>
-    </div>
+    </LoginLayout>
   );
 }
 

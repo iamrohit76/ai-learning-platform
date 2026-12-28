@@ -2,9 +2,39 @@
 import mongoose from "mongoose";
 import Quiz from "../models/Quiz.js";
 import Question from "../models/Question.js";
+import QuizAttempt from "../models/QuizAttempt.js";
 import Enrollment from "../models/Enrollment.js";
 import Notification from "../models/Notification.js";
 import { emitNotificationToUser } from "../socket/notification.socket.js";
+
+// COMMON HELPERS
+
+const createError = (message, statusCode) => {
+  const error = new Error(message);
+  error.statusCode = statusCode;
+  return error;
+};
+
+const validateManagementRole = (role) => {
+  if (!["admin", "instructor"].includes(role)) {
+    throw createError(
+      "You are not authorized to manage quizzes.",
+      403
+    );
+  }
+};
+
+const getQuizFilter = (quizId, userId, role) => {
+  validateManagementRole(role);
+
+  const filter = { _id: quizId };
+
+  if (role === "instructor") {
+    filter.instructor = userId;
+  }
+
+  return filter;
+};
 
 // CREATE QUIZ
 
@@ -25,6 +55,8 @@ export const createQuiz = async (quizData, instructorId) => {
           {
             title: quizData.title,
             description: quizData.description,
+            instructions: quizData.instructions,
+            maxAttempts: quizData.maxAttempts,
             course: quizData.course || null,
             instructor: instructorId,
             duration: quizData.duration,
@@ -38,21 +70,32 @@ export const createQuiz = async (quizData, instructorId) => {
             negativeMarking: quizData.negativeMarking,
             negativeMarksPerWrongAnswer:
               quizData.negativeMarksPerWrongAnswer,
+            rewardXP: quizData.rewardXP,
+            rewardPoints: quizData.rewardPoints,
+            passBonusXP: quizData.passBonusXP,
+            passBonusPoints: quizData.passBonusPoints,
+            highScoreThreshold: quizData.highScoreThreshold,
+            highScoreBonusXP: quizData.highScoreBonusXP,
+            highScoreBonusPoints: quizData.highScoreBonusPoints,
           },
         ],
         { session }
       );
 
-      const questionDocuments = quizData.questions.map((question) => ({
-        quiz: quiz._id,
-        questionText: question.questionText,
-        questionType: question.questionType,
-        options: question.options,
-        correctOptionIndex: question.correctOptionIndex,
-        marks: question.marks,
-        explanation: question.explanation,
-        order: question.order,
-      }));
+      const questionDocuments = quizData.questions.map(
+        (question) => ({
+          quiz: quiz._id,
+          questionText: question.questionText,
+          topic: question.topic,
+          questionType: question.questionType,
+          options: question.options,
+          correctOptionIndex: question.correctOptionIndex,
+          correctOptionIndices: question.correctOptionIndices,
+          marks: question.marks,
+          explanation: question.explanation,
+          order: question.order,
+        })
+      );
 
       await Question.insertMany(questionDocuments, { session });
 
@@ -75,13 +118,26 @@ export const getQuizzes = async ({
   role,
   page = 1,
   limit = 10,
+  search,
+  status,
+  courseId,
 }) => {
-  const filter = role === "admin" ? {} : { instructor: userId };
+  validateManagementRole(role);
+
+  const filter =
+    role === "admin" ? {} : { instructor: userId };
+  if (status) filter.status = status;
+  if (courseId) filter.course = courseId;
+  if (search) {
+    const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    filter.title = { $regex: escapedSearch, $options: "i" };
+  }
 
   const skip = (page - 1) * limit;
 
   const [quizzes, totalQuizzes] = await Promise.all([
     Quiz.find(filter)
+      .populate("course", "title")
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
@@ -98,7 +154,10 @@ export const getQuizzes = async ({
   ]);
 
   const countMap = new Map(
-    questionCounts.map((item) => [item._id.toString(), item.total])
+    questionCounts.map((item) => [
+      item._id.toString(),
+      item.total,
+    ])
   );
 
   return {
@@ -122,11 +181,7 @@ export const getQuizById = async ({
   userId,
   role,
 }) => {
-  const filter = { _id: quizId };
-
-  if (role !== "admin") {
-    filter.instructor = userId;
-  }
+  const filter = getQuizFilter(quizId, userId, role);
 
   const quiz = await Quiz.findOne(filter).lean();
 
@@ -134,7 +189,9 @@ export const getQuizById = async ({
     return null;
   }
 
-  const questions = await Question.find({ quiz: quiz._id })
+  const questions = await Question.find({
+    quiz: quiz._id,
+  })
     .sort({ order: 1 })
     .lean();
 
@@ -159,11 +216,7 @@ export const updateQuiz = async ({
     let updatedResult = null;
 
     await session.withTransaction(async () => {
-      const filter = { _id: quizId };
-
-      if (role !== "admin") {
-        filter.instructor = userId;
-      }
+      const filter = getQuizFilter(quizId, userId, role);
 
       const quiz = await Quiz.findOne(filter).session(session);
 
@@ -171,11 +224,19 @@ export const updateQuiz = async ({
         return;
       }
 
+      // Published quizzes are locked to protect existing attempts.
+      if (quiz.status === "published") {
+        throw createError(
+          "Published quizzes cannot be edited. Archive the quiz and create a new version.",
+          409
+        );
+      }
+
       const totalMarks = updateData.questions
         ? updateData.questions.reduce(
-          (total, question) => total + question.marks,
-          0
-        )
+            (total, question) => total + question.marks,
+            0
+          )
         : quiz.totalMarks;
 
       const passingMarks =
@@ -204,30 +265,34 @@ export const updateQuiz = async ({
           : quiz.endDate;
 
       if (passingMarks > totalMarks) {
-        const error = new Error(
-          "Passing marks cannot exceed total marks."
+        throw createError(
+          "Passing marks cannot exceed total marks.",
+          400
         );
-        error.statusCode = 400;
-        throw error;
       }
 
-      if (negativeMarking && negativeMarksPerWrongAnswer <= 0) {
-        const error = new Error(
-          "Negative marks must be greater than 0 when negative marking is enabled."
+      if (
+        negativeMarking &&
+        negativeMarksPerWrongAnswer <= 0
+      ) {
+        throw createError(
+          "Negative marks must be greater than 0 when negative marking is enabled.",
+          400
         );
-        error.statusCode = 400;
-        throw error;
       }
 
       if (startDate && endDate && endDate <= startDate) {
-        const error = new Error("End date must be after start date.");
-        error.statusCode = 400;
-        throw error;
+        throw createError(
+          "End date must be after start date.",
+          400
+        );
       }
 
       const fieldsToUpdate = [
         "title",
         "description",
+        "instructions",
+        "maxAttempts",
         "course",
         "duration",
         "passingMarks",
@@ -237,6 +302,13 @@ export const updateQuiz = async ({
         "showResultImmediately",
         "negativeMarking",
         "negativeMarksPerWrongAnswer",
+        "rewardXP",
+        "rewardPoints",
+        "passBonusXP",
+        "passBonusPoints",
+        "highScoreThreshold",
+        "highScoreBonusXP",
+        "highScoreBonusPoints",
       ];
 
       fieldsToUpdate.forEach((field) => {
@@ -261,9 +333,11 @@ export const updateQuiz = async ({
           (question) => ({
             quiz: quiz._id,
             questionText: question.questionText,
+            topic: question.topic,
             questionType: question.questionType,
             options: question.options,
             correctOptionIndex: question.correctOptionIndex,
+            correctOptionIndices: question.correctOptionIndices,
             marks: question.marks,
             explanation: question.explanation,
             order: question.order,
@@ -293,29 +367,43 @@ export const updateQuiz = async ({
 
 // DELETE QUIZ
 
-export const deleteQuiz = async ({ quizId, userId, role }) => {
+export const deleteQuiz = async ({
+  quizId,
+  userId,
+  role,
+}) => {
   const session = await mongoose.startSession();
 
   try {
     let deletedQuiz = null;
 
     await session.withTransaction(async () => {
-      const filter = { _id: quizId };
+      const filter = getQuizFilter(quizId, userId, role);
 
-      if (role !== "admin") {
-        filter.instructor = userId;
-      }
-
-      const quiz = await Quiz.findOneAndDelete(filter, { session });
+      const quiz = await Quiz.findOne(filter).session(session);
 
       if (!quiz) {
         return;
+      }
+
+      // Preserve quiz history when attempts already exist.
+      const existingAttempts = await QuizAttempt.exists({
+        quiz: quiz._id,
+      }).session(session);
+
+      if (existingAttempts) {
+        throw createError(
+          "This quiz cannot be deleted because student attempts already exist. Archive it instead.",
+          409
+        );
       }
 
       await Question.deleteMany(
         { quiz: quiz._id },
         { session }
       );
+
+      await quiz.deleteOne({ session });
 
       deletedQuiz = {
         id: quiz._id,
@@ -328,9 +416,6 @@ export const deleteQuiz = async ({ quizId, userId, role }) => {
     await session.endSession();
   }
 };
-
-// UPDATE QUIZ STATUS
-
 
 // UPDATE QUIZ STATUS AND NOTIFY ENROLLED STUDENTS
 
@@ -347,13 +432,7 @@ export const updateQuizStatus = async ({
 
   try {
     await session.withTransaction(async () => {
-      const filter = { _id: quizId };
-
-      // Instructors can manage only their own quizzes.
-      // Admins can manage all quizzes.
-      if (role !== "admin") {
-        filter.instructor = userId;
-      }
+      const filter = getQuizFilter(quizId, userId, role);
 
       const quiz = await Quiz.findOne(filter).session(session);
 
@@ -363,26 +442,23 @@ export const updateQuizStatus = async ({
 
       const wasAlreadyPublished = quiz.status === "published";
 
-      // Publishing requires at least one question.
       if (status === "published") {
         const totalQuestions = await Question.countDocuments({
           quiz: quiz._id,
         }).session(session);
 
         if (totalQuestions === 0) {
-          const error = new Error(
-            "A quiz must contain at least one question before publishing."
+          throw createError(
+            "A quiz must contain at least one question before publishing.",
+            400
           );
-          error.statusCode = 400;
-          throw error;
         }
 
         if (quiz.passingMarks > quiz.totalMarks) {
-          const error = new Error(
-            "Passing marks cannot exceed total marks."
+          throw createError(
+            "Passing marks cannot exceed total marks.",
+            400
           );
-          error.statusCode = 400;
-          throw error;
         }
 
         if (
@@ -390,11 +466,10 @@ export const updateQuizStatus = async ({
           quiz.endDate &&
           quiz.endDate <= quiz.startDate
         ) {
-          const error = new Error(
-            "End date must be after start date."
+          throw createError(
+            "End date must be after start date.",
+            400
           );
-          error.statusCode = 400;
-          throw error;
         }
       }
 
@@ -411,8 +486,6 @@ export const updateQuizStatus = async ({
         updatedAt: quiz.updatedAt,
       };
 
-      // Notify students only when the quiz changes
-      // from a non-published status to published.
       if (
         status === "published" &&
         !wasAlreadyPublished &&
@@ -446,14 +519,11 @@ export const updateQuizStatus = async ({
           relatedModel: "Quiz",
         }));
 
-
         if (notifications.length > 0) {
-          // First save notifications in MongoDB
           const savedNotifications = await Notification.insertMany(
             notifications
           );
 
-          // Then send real-time notifications to enrolled students
           for (const notification of savedNotifications) {
             emitNotificationToUser(
               notification.recipient.toString(),
@@ -465,11 +535,7 @@ export const updateQuizStatus = async ({
         } else {
           result.notificationsCreated = 0;
         }
-
       } catch (notificationError) {
-        // The quiz is already published.
-        // Do not report publication as failed because
-        // notification creation encountered an error.
         console.error(
           "Quiz notification creation failed:",
           notificationError.message
@@ -487,7 +553,6 @@ export const updateQuizStatus = async ({
   }
 };
 
-
 // ADD APPROVED AI-GENERATED QUESTIONS TO EXISTING QUIZ
 
 export const addApprovedAIQuestions = async ({
@@ -502,11 +567,7 @@ export const addApprovedAIQuestions = async ({
     let result = null;
 
     await session.withTransaction(async () => {
-      const filter = { _id: quizId };
-
-      if (role !== "admin") {
-        filter.instructor = userId;
-      }
+      const filter = getQuizFilter(quizId, userId, role);
 
       const quiz = await Quiz.findOne(filter).session(session);
 
@@ -514,7 +575,14 @@ export const addApprovedAIQuestions = async ({
         return;
       }
 
-      // Find the highest existing question order.
+      // Do not modify a published quiz.
+      if (quiz.status === "published") {
+        throw createError(
+          "AI questions cannot be added to a published quiz. Archive the quiz and create a new version.",
+          409
+        );
+      }
+
       const lastQuestion = await Question.findOne({
         quiz: quiz._id,
       })
@@ -531,6 +599,10 @@ export const addApprovedAIQuestions = async ({
       for (const question of questions) {
         if (
           question.questionType !== "mcq" ||
+          !question.topic ||
+          typeof question.topic !== "string" ||
+          question.topic.trim().length < 2 ||
+          question.topic.trim().length > 100 ||
           !Array.isArray(question.options) ||
           question.options.length !== 4 ||
           !Number.isInteger(question.correctOptionIndex) ||
@@ -539,19 +611,18 @@ export const addApprovedAIQuestions = async ({
           !Number.isInteger(question.marks) ||
           question.marks < 1
         ) {
-          const error = new Error(
-            "One or more AI questions contain invalid data."
+          throw createError(
+            "One or more AI questions contain invalid data.",
+            400
           );
-          error.statusCode = 400;
-          throw error;
         }
       }
 
-      // Assign new sequential order numbers.
       const questionDocuments = questions.map(
         (question, index) => ({
           quiz: quiz._id,
           questionText: question.questionText,
+          topic: question.topic.trim(),
           questionType: question.questionType,
           options: question.options,
           correctOptionIndex: question.correctOptionIndex,
@@ -561,19 +632,23 @@ export const addApprovedAIQuestions = async ({
         })
       );
 
-      // Calculate marks of newly approved questions.
       const additionalMarks = questionDocuments.reduce(
         (total, question) => total + question.marks,
         0
       );
 
-      // Save approved questions.
       await Question.insertMany(questionDocuments, {
         session,
       });
 
-      // Update existing quiz total marks.
       quiz.totalMarks += additionalMarks;
+
+      if (quiz.passingMarks > quiz.totalMarks) {
+        throw createError(
+          "Passing marks cannot exceed the updated total marks.",
+          400
+        );
+      }
 
       await quiz.save({ session });
 

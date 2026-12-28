@@ -35,12 +35,15 @@ export const register = async (req, res, next) => {
       });
     }
 
-    const { user, verificationToken } = await registerUser(validation.data);
+    const { user, verificationSent } = await registerUser(validation.data);
 
     const response = {
       success: true,
-      message: "Registration successful. Please verify your email.",
+      message: verificationSent
+        ? "Registration successful. Please verify your email."
+        : "Account created. Email delivery failed. Sign in to retry verification.",
       data: {
+        verificationSent,
         user: {
           id: user._id,
           name: user.name,
@@ -50,10 +53,6 @@ export const register = async (req, res, next) => {
         },
       },
     };
-
-    if (process.env.NODE_ENV !== "production") {
-      response.data.verificationToken = verificationToken;
-    }
 
     return res.status(201).json(response);
   } catch (error) {
@@ -130,7 +129,7 @@ export const login = async (req, res) => {
   } catch (error) {
     return res.status(error.statusCode || 500).json({
       success: false,
-      message: error.message || "Login failed",
+      message: error.statusCode < 500 ? error.message : "Login failed",
     });
   }
 };
@@ -162,7 +161,7 @@ export const refreshToken = async (req, res) => {
   } catch (error) {
     return res.status(error.statusCode || 500).json({
       success: false,
-      message: error.message || "Token refresh failed",
+      message: error.statusCode < 500 ? error.message : "Token refresh failed",
     });
   }
 };
@@ -193,7 +192,7 @@ export const logout = async (req, res) => {
   } catch (error) {
     return res.status(error.statusCode || 500).json({
       success: false,
-      message: error.message || "Logout failed",
+      message: error.statusCode < 500 ? error.message : "Logout failed",
     });
   }
 };
@@ -222,8 +221,8 @@ export const forgotPassword = async (req, res) => {
       message:
         "If an account exists with this email, password reset instructions will be sent.",
     });
-  } catch (error) {
-    console.error("Forgot password email error:", error.message);
+  } catch {
+    console.error("Password recovery request failed.");
 
     return res.status(500).json({
       success: false,
@@ -259,7 +258,7 @@ export const resetPassword = async (req, res) => {
   } catch (error) {
     return res.status(error.statusCode || 500).json({
       success: false,
-      message: error.message || "Password reset failed",
+      message: error.statusCode < 500 ? error.message : "Password reset failed",
     });
   }
 };

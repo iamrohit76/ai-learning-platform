@@ -1,5 +1,10 @@
 
 import User from "../models/User.js";
+import {
+  adminUserListSchema,
+  adminUpdateRoleSchema,
+  adminUpdateStatusSchema,
+} from "../validators/user.validator.js";
 
 describe("User Model", () => {
 
@@ -74,6 +79,41 @@ describe("User Model", () => {
     });
 
     expect(user.accountStatus).toBe("active");
+  });
+
+  test("should validate admin user list filters", () => {
+    const result = adminUserListSchema.safeParse({
+      page: "2",
+      limit: "10",
+      search: "student",
+      role: "student",
+      accountStatus: "active",
+      sort: "-createdAt",
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  test("should reject invalid admin role updates", () => {
+    const result = adminUpdateRoleSchema.safeParse({
+      role: "manager",
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  test("should validate supported account statuses", () => {
+    expect(adminUpdateStatusSchema.safeParse({
+      accountStatus: "active",
+    }).success).toBe(true);
+
+    expect(adminUpdateStatusSchema.safeParse({
+      accountStatus: "inactive",
+    }).success).toBe(true);
+
+    expect(adminUpdateStatusSchema.safeParse({
+      accountStatus: "suspended",
+    }).success).toBe(true);
   });
 
 });

@@ -45,12 +45,18 @@ const learningMaterialSchema = new mongoose.Schema(
 
     fileUrl: {
       type: String,
-      required: true,
+      default: "",
     },
 
     publicId: {
       type: String,
       required: true,
+    },
+
+    deliveryType: {
+      type: String,
+      enum: ["upload", "authenticated"],
+      default: "authenticated",
     },
 
     fileName: {

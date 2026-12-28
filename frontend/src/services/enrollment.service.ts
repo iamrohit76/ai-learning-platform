@@ -1,17 +1,28 @@
 
 import api from "./api";
 
+export interface CourseCertificate {
+  certificateId: string;
+  courseTitle: string;
+  studentName: string;
+  issuedAt: string;
+  status: "issued" | "revoked";
+}
+
 export interface Enrollment {
+  certificate?: CourseCertificate;
   _id: string;
   student: string;
   course: {
     _id: string;
     title: string;
     description?: string;
+    shortDescription?: string;
     thumbnail?: string;
     difficulty?: "beginner" | "intermediate" | "advanced";
     category?: string;
     status?: string;
+    instructor?: string | { _id: string; name: string };
   };
   status: "active" | "completed" | "cancelled";
   enrolledAt: string;

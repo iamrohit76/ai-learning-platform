@@ -1,5 +1,5 @@
 
-# AI Learning Platform – Deployment Guide
+# LearnSphere – Deployment Guide
 
 ## 1. Deployment Overview
 
@@ -67,7 +67,8 @@ Backend:
 - CLIENT_URL
 - JWT_ACCESS_SECRET
 - JWT_REFRESH_SECRET
-- OPENAI_API_KEY
+- GEMINI_API_KEY
+- GEMINI_MODEL (optional; defaults to `gemini-3.5-flash-lite`)
 - SMTP_HOST
 - SMTP_PORT
 - SMTP_USER

@@ -1,5 +1,5 @@
 
-# AI Learning Platform – Folder Structure
+# LearnSphere – Folder Structure
 
 ## Root Directory
 

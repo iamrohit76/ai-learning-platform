@@ -18,21 +18,33 @@ import {
   addApprovedAIQuestionsSchema,
 } from "../validators/quiz.validator.js";
 
-// CREATE QUIZ
+// COMMON VALIDATION ERROR RESPONSE
+const sendValidationError = (res, message, issues) => {
+  return res.status(400).json({
+    success: false,
+    message,
+    errors: issues.map((issue) => ({
+      field: issue.path.join("."),
+      message: issue.message,
+    })),
+  });
+};
 
-export const createQuizController = async (req, res, next) => {
+// CREATE QUIZ
+export const createQuizController = async (
+  req,
+  res,
+  next
+) => {
   try {
     const validation = createQuizSchema.safeParse(req.body);
 
     if (!validation.success) {
-      return res.status(400).json({
-        success: false,
-        message: "Quiz validation failed",
-        errors: validation.error.issues.map((issue) => ({
-          field: issue.path.join("."),
-          message: issue.message,
-        })),
-      });
+      return sendValidationError(
+        res,
+        "Quiz validation failed",
+        validation.error.issues
+      );
     }
 
     const { quiz, totalQuestions } = await createQuiz(
@@ -48,6 +60,8 @@ export const createQuizController = async (req, res, next) => {
           id: quiz._id,
           title: quiz.title,
           description: quiz.description,
+          instructions: quiz.instructions,
+          maxAttempts: quiz.maxAttempts,
           course: quiz.course,
           instructor: quiz.instructor,
           duration: quiz.duration,
@@ -65,22 +79,50 @@ export const createQuizController = async (req, res, next) => {
 };
 
 // GET ALL QUIZZES
-
-export const getQuizzesController = async (req, res, next) => {
+export const getQuizzesController = async (
+  req,
+  res,
+  next
+) => {
   try {
-    const page = Number.parseInt(req.query.page, 10) || 1;
-    const limit = Number.parseInt(req.query.limit, 10) || 10;
+    const page = Number(req.query.page ?? 1);
+    const limit = Number(req.query.limit ?? 10);
+    const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+    const status = req.query.status ? String(req.query.status) : undefined;
+    const courseId = req.query.courseId ? String(req.query.courseId) : undefined;
 
     if (
-      !Number.isInteger(page) ||
-      !Number.isInteger(limit) ||
+      !Number.isSafeInteger(page) ||
+      !Number.isSafeInteger(limit) ||
       page < 1 ||
       limit < 1 ||
       limit > 50
     ) {
       return res.status(400).json({
         success: false,
-        message: "Page must be positive and limit must be between 1 and 50.",
+        message:
+          "Page must be a positive integer and limit must be between 1 and 50.",
+      });
+    }
+
+    if (search.length > 100) {
+      return res.status(400).json({
+        success: false,
+        message: "Search text cannot exceed 100 characters.",
+      });
+    }
+
+    if (status && !["draft", "published", "archived"].includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid quiz status filter.",
+      });
+    }
+
+    if (courseId && !mongoose.isValidObjectId(courseId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid course ID.",
       });
     }
 
@@ -89,6 +131,9 @@ export const getQuizzesController = async (req, res, next) => {
       role: req.user.role,
       page,
       limit,
+      search,
+      status,
+      courseId,
     });
 
     return res.status(200).json({
@@ -102,8 +147,11 @@ export const getQuizzesController = async (req, res, next) => {
 };
 
 // GET SINGLE QUIZ
-
-export const getQuizByIdController = async (req, res, next) => {
+export const getQuizByIdController = async (
+  req,
+  res,
+  next
+) => {
   try {
     const { id } = req.params;
 
@@ -138,8 +186,11 @@ export const getQuizByIdController = async (req, res, next) => {
 };
 
 // UPDATE QUIZ
-
-export const updateQuizController = async (req, res, next) => {
+export const updateQuizController = async (
+  req,
+  res,
+  next
+) => {
   try {
     const { id } = req.params;
 
@@ -153,14 +204,11 @@ export const updateQuizController = async (req, res, next) => {
     const validation = updateQuizSchema.safeParse(req.body);
 
     if (!validation.success) {
-      return res.status(400).json({
-        success: false,
-        message: "Quiz update validation failed",
-        errors: validation.error.issues.map((issue) => ({
-          field: issue.path.join("."),
-          message: issue.message,
-        })),
-      });
+      return sendValidationError(
+        res,
+        "Quiz update validation failed",
+        validation.error.issues
+      );
     }
 
     const result = await updateQuiz({
@@ -173,7 +221,8 @@ export const updateQuizController = async (req, res, next) => {
     if (!result) {
       return res.status(404).json({
         success: false,
-        message: "Quiz not found or you are not allowed to update it.",
+        message:
+          "Quiz not found or you are not allowed to update it.",
       });
     }
 
@@ -185,6 +234,8 @@ export const updateQuizController = async (req, res, next) => {
           id: result.quiz._id,
           title: result.quiz.title,
           description: result.quiz.description,
+          instructions: result.quiz.instructions,
+          maxAttempts: result.quiz.maxAttempts,
           course: result.quiz.course,
           instructor: result.quiz.instructor,
           duration: result.quiz.duration,
@@ -202,8 +253,11 @@ export const updateQuizController = async (req, res, next) => {
 };
 
 // DELETE QUIZ
-
-export const deleteQuizController = async (req, res, next) => {
+export const deleteQuizController = async (
+  req,
+  res,
+  next
+) => {
   try {
     const { id } = req.params;
 
@@ -223,7 +277,8 @@ export const deleteQuizController = async (req, res, next) => {
     if (!deletedQuiz) {
       return res.status(404).json({
         success: false,
-        message: "Quiz not found or you are not allowed to delete it.",
+        message:
+          "Quiz not found or you are not allowed to delete it.",
       });
     }
 
@@ -240,8 +295,11 @@ export const deleteQuizController = async (req, res, next) => {
 };
 
 // UPDATE QUIZ STATUS
-
-export const updateQuizStatusController = async (req, res, next) => {
+export const updateQuizStatusController = async (
+  req,
+  res,
+  next
+) => {
   try {
     const { id } = req.params;
 
@@ -252,17 +310,15 @@ export const updateQuizStatusController = async (req, res, next) => {
       });
     }
 
-    const validation = updateQuizStatusSchema.safeParse(req.body);
+    const validation =
+      updateQuizStatusSchema.safeParse(req.body);
 
     if (!validation.success) {
-      return res.status(400).json({
-        success: false,
-        message: "Quiz status validation failed",
-        errors: validation.error.issues.map((issue) => ({
-          field: issue.path.join("."),
-          message: issue.message,
-        })),
-      });
+      return sendValidationError(
+        res,
+        "Quiz status validation failed",
+        validation.error.issues
+      );
     }
 
     const updatedQuiz = await updateQuizStatus({
@@ -275,7 +331,8 @@ export const updateQuizStatusController = async (req, res, next) => {
     if (!updatedQuiz) {
       return res.status(404).json({
         success: false,
-        message: "Quiz not found or you are not allowed to update it.",
+        message:
+          "Quiz not found or you are not allowed to update it.",
       });
     }
 
@@ -291,8 +348,7 @@ export const updateQuizStatusController = async (req, res, next) => {
   }
 };
 
-// ADD APPROVED AI QUESTIONS TO EXISTING QUIZ
-
+// ADD APPROVED AI QUESTIONS
 export const addApprovedAIQuestionsController = async (
   req,
   res,
@@ -308,19 +364,15 @@ export const addApprovedAIQuestionsController = async (
       });
     }
 
-    const validation = addApprovedAIQuestionsSchema.safeParse(
-      req.body
-    );
+    const validation =
+      addApprovedAIQuestionsSchema.safeParse(req.body);
 
     if (!validation.success) {
-      return res.status(400).json({
-        success: false,
-        message: "AI questions validation failed",
-        errors: validation.error.issues.map((issue) => ({
-          field: issue.path.join("."),
-          message: issue.message,
-        })),
-      });
+      return sendValidationError(
+        res,
+        "AI questions validation failed",
+        validation.error.issues
+      );
     }
 
     const result = await addApprovedAIQuestions({
@@ -333,11 +385,12 @@ export const addApprovedAIQuestionsController = async (
     if (!result) {
       return res.status(404).json({
         success: false,
-        message: "Quiz not found or you are not allowed to update it.",
+        message:
+          "Quiz not found or you are not allowed to update it.",
       });
     }
 
-    return res.status(201).json({
+    return res.status(200).json({
       success: true,
       message: "Approved AI questions added successfully",
       data: {

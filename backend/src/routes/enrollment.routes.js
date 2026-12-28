@@ -1,11 +1,16 @@
 
 import express from "express";
-import { protect, authorize } from "../middleware/auth.middleware.js";
+
+import {
+  protect,
+  authorize,
+} from "../middleware/auth.middleware.js";
 
 import {
   enrollCourseController,
   getMyEnrollmentsController,
   checkEnrollmentController,
+  getAdminEnrollmentsController,
 } from "../controllers/enrollment.controller.js";
 
 const router = express.Router();
@@ -19,6 +24,8 @@ const router = express.Router();
 
 // All enrollment routes require authentication
 router.use(protect);
+
+router.get("/admin", authorize("admin"), getAdminEnrollmentsController);
 
 /**
  * @swagger
@@ -34,7 +41,8 @@ router.use(protect);
  *         application/json:
  *           schema:
  *             type: object
- *             required: [courseId]
+ *             required:
+ *               - courseId
  *             properties:
  *               courseId:
  *                 type: string
@@ -43,13 +51,17 @@ router.use(protect);
  *       201:
  *         description: Enrollment successful
  *       400:
- *         description: Invalid course ID or enrollment request
+ *         description: Invalid course ID or course unavailable
+ *       401:
+ *         description: Unauthorized
  *       403:
  *         description: Student access required
  *       404:
  *         description: Course not found
  *       409:
- *         description: Already enrolled
+ *         description: Already enrolled or previously cancelled
+ *       500:
+ *         description: Internal server error
  */
 router.post(
   "/",
@@ -72,6 +84,8 @@ router.post(
  *         description: Unauthorized
  *       403:
  *         description: Student access required
+ *       500:
+ *         description: Internal server error
  */
 router.get(
   "/my-courses",
@@ -98,8 +112,12 @@ router.get(
  *         description: Enrollment status retrieved successfully
  *       400:
  *         description: Invalid course ID
+ *       401:
+ *         description: Unauthorized
  *       403:
  *         description: Student access required
+ *       500:
+ *         description: Internal server error
  */
 router.get(
   "/check/:courseId",

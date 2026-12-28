@@ -2,6 +2,24 @@
 import Notification from "../models/Notification.js";
 import { emitNotificationToUser } from "../socket/notification.socket.js";
 
+// VALIDATE PAGINATION
+const validatePagination = (page, limit) => {
+  if (
+    !Number.isSafeInteger(page) ||
+    !Number.isSafeInteger(limit) ||
+    page < 1 ||
+    limit < 1 ||
+    limit > 50
+  ) {
+    const error = new Error(
+      "Page must be positive and limit must be between 1 and 50."
+    );
+
+    error.statusCode = 400;
+    throw error;
+  }
+};
+
 // CREATE NOTIFICATION
 export const createNotification = async ({
   recipient,
@@ -12,7 +30,7 @@ export const createNotification = async ({
   relatedId = null,
   relatedModel = null,
 }) => {
-  // First save notification in MongoDB
+  // Save notification in MongoDB first
   const notification = await Notification.create({
     recipient,
     sender,
@@ -23,8 +41,19 @@ export const createNotification = async ({
     relatedModel,
   });
 
-  // Then emit real-time notification
-  emitNotificationToUser(recipient.toString(), notification);
+  // Emit real-time notification
+  try {
+    emitNotificationToUser(
+      recipient.toString(),
+      notification
+    );
+  } catch (error) {
+    // Notification is already saved.
+    console.error(
+      "Real-time notification delivery failed:",
+      error.message
+    );
+  }
 
   return notification;
 };
@@ -35,9 +64,15 @@ export const getUserNotifications = async ({
   page = 1,
   limit = 10,
 }) => {
+  validatePagination(page, limit);
+
   const skip = (page - 1) * limit;
 
-  const [notifications, total, unreadCount] = await Promise.all([
+  const [
+    notifications,
+    total,
+    unreadCount,
+  ] = await Promise.all([
     Notification.find({ recipient: userId })
       .populate("sender", "name")
       .sort({ createdAt: -1 })
@@ -72,27 +107,23 @@ export const markNotificationAsRead = async ({
   notificationId,
   userId,
 }) => {
-  const notification = await Notification.findOneAndUpdate(
-    {
-      _id: notificationId,
-      recipient: userId,
-    },
-    {
-      $set: {
-        isRead: true,
-        readAt: new Date(),
-      },
-    },
-    {
-      new: true,
-      runValidators: true,
-    }
-  );
+  const notification = await Notification.findOne({
+    _id: notificationId,
+    recipient: userId,
+  });
 
   if (!notification) {
     const error = new Error("Notification not found.");
     error.statusCode = 404;
     throw error;
+  }
+
+  // Preserve the original read timestamp
+  if (!notification.isRead) {
+    notification.isRead = true;
+    notification.readAt = new Date();
+
+    await notification.save();
   }
 
   return notification;

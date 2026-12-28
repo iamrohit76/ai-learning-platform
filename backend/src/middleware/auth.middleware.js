@@ -92,10 +92,7 @@ export const protect = async (req, res, next) => {
     next();
 
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Authentication failed.",
-    });
+    next(error);
   }
 };
 

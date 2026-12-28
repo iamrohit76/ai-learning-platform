@@ -20,6 +20,8 @@ export const createModuleSchema = z
       .int("Module order must be an integer")
       .min(1, "Module order must be at least 1")
       .max(1000, "Module order cannot exceed 1000"),
+
+    isPublished: z.boolean().optional().default(false),
   })
   .strict();
 

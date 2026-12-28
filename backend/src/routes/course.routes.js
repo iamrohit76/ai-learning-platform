@@ -1,13 +1,19 @@
 
 import express from "express";
+import { publicCatalog, publicOverview } from "../controllers/publicCatalog.controller.js";
 
 import {
   createCourseController,
   getCoursesController,
   getCourseByIdController,
+  getPublishedCourseCurriculumController,
   updateCourseController,
   deleteCourseController,
+  getAdminCourseOverviewController,
+  reviewCourseController,
+  uploadCourseThumbnailController,
 } from "../controllers/course.controller.js";
+import { uploadImage, validateUploadedImage } from "../middleware/upload.middleware.js";
 
 import {
   protect,
@@ -23,7 +29,11 @@ const router = express.Router();
  *   description: Course creation and management
  */
 
-// All course routes require authentication.
+// Public discovery only exposes published metadata and aggregate counts.
+router.get("/public/catalog", publicCatalog);
+router.get("/public/overview", publicOverview);
+
+// All other course routes require authentication.
 router.use(protect);
 
 /**
@@ -40,18 +50,52 @@ router.use(protect);
  *         schema:
  *           type: integer
  *           default: 1
+ *         description: Page number
  *       - in: query
  *         name: limit
  *         schema:
  *           type: integer
  *           default: 10
+ *           maximum: 50
+ *         description: Number of courses per page
+ *       - in: query
+ *         name: category
+ *         schema:
+ *           type: string
+ *         description: Filter courses by category
+ *       - in: query
+ *         name: difficulty
+ *         schema:
+ *           type: string
+ *           enum: [beginner, intermediate, advanced]
+ *         description: Filter courses by difficulty
+ *       - in: query
+ *         name: status
+ *         schema:
+ *           type: string
+ *           enum: [draft, published, archived]
+ *         description: Filter courses by status (instructor/admin)
+ *       - in: query
+ *         name: search
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *         description: Admin-only case-insensitive course title search
+ *       - in: query
+ *         name: instructor
+ *         schema:
+ *           type: string
+ *         description: Admin-only instructor user ID filter
  *     responses:
  *       200:
  *         description: Courses retrieved successfully
  *       401:
  *         description: Unauthorized
+ *       403:
+ *         description: Forbidden
  */
 router.get("/", getCoursesController);
+router.get("/:id/overview", authorize("instructor", "admin"), getAdminCourseOverviewController);
 
 /**
  * @swagger
@@ -67,14 +111,29 @@ router.get("/", getCoursesController);
  *         required: true
  *         schema:
  *           type: string
+ *         description: Course ID
  *     responses:
  *       200:
  *         description: Course retrieved successfully
  *       400:
  *         description: Invalid course ID
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Forbidden
  *       404:
  *         description: Course not found
  */
+router.get("/:id/admin-overview", authorize("admin"), getAdminCourseOverviewController);
+router.patch("/:id/review", authorize("admin"), reviewCourseController);
+router.get("/:id/curriculum", authorize("student"), getPublishedCourseCurriculumController);
+router.post(
+  "/:id/thumbnail",
+  authorize("instructor", "admin"),
+  uploadImage.single("image"),
+  validateUploadedImage,
+  uploadCourseThumbnailController
+);
 router.get("/:id", getCourseByIdController);
 
 /**
@@ -108,6 +167,7 @@ router.get("/:id", getCourseByIdController);
  *               difficulty:
  *                 type: string
  *                 enum: [beginner, intermediate, advanced]
+ *                 default: beginner
  *               duration:
  *                 type: integer
  *                 example: 30
@@ -119,6 +179,8 @@ router.get("/:id", getCourseByIdController);
  *         description: Course created successfully
  *       400:
  *         description: Validation error
+ *       401:
+ *         description: Unauthorized
  *       403:
  *         description: Instructor or admin access required
  */
@@ -142,6 +204,7 @@ router.post(
  *         required: true
  *         schema:
  *           type: string
+ *         description: Course ID
  *     requestBody:
  *       required: true
  *       content:
@@ -167,6 +230,8 @@ router.post(
  *         description: Course updated successfully
  *       400:
  *         description: Invalid course data
+ *       401:
+ *         description: Unauthorized
  *       403:
  *         description: Not authorized to update this course
  *       404:
@@ -192,13 +257,18 @@ router.patch(
  *         required: true
  *         schema:
  *           type: string
+ *         description: Course ID
  *     responses:
  *       200:
  *         description: Course deleted successfully
+ *       401:
+ *         description: Unauthorized
  *       403:
  *         description: Not authorized to delete this course
  *       404:
  *         description: Course not found
+ *       409:
+ *         description: Course has dependent content or student records
  */
 router.delete(
   "/:id",

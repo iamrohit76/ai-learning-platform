@@ -30,6 +30,8 @@ export const registerSchema = z
     email: emailSchema,
 
     password: passwordSchema,
+
+    role: z.enum(["student", "instructor"]).optional().default("student"),
   })
   .strict();
 
@@ -49,6 +51,8 @@ export const loginSchema = z
     email: emailSchema,
 
     password: z.string().min(1, "Password is required"),
+    role: z.enum(["student", "instructor", "admin"]).optional(),
+    rememberMe: z.boolean().optional().default(false),
   })
   .strict();
 

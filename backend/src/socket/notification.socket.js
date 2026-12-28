@@ -1,8 +1,18 @@
 
 import { getIO } from "./socket.js";
 
-export const emitNotificationToUser = (userId, notification) => {
+export const emitNotificationToUser = (
+  userId,
+  notification
+) => {
   try {
+    if (!userId || !notification?._id) {
+      console.warn(
+        "Notification emission skipped: Invalid user or notification."
+      );
+      return false;
+    }
+
     const io = getIO();
 
     const notificationPayload = {
@@ -24,8 +34,12 @@ export const emitNotificationToUser = (userId, notification) => {
     return true;
   } catch (error) {
     // Notification is already stored in MongoDB.
-    // A socket failure must not interrupt the main operation.
-    console.error("Real-time notification delivery failed:", error.message);
+    // Socket failure must not interrupt the main operation.
+    console.error(
+      "Real-time notification delivery failed:",
+      error.message
+    );
+
     return false;
   }
 };

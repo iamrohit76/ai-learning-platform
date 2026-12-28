@@ -7,6 +7,7 @@ const connectDB = async () => {
       process.env.MONGODB_URI,
       {
         serverSelectionTimeoutMS: 10000,
+        connectTimeoutMS: 10000,
       }
     );
 
@@ -14,8 +15,26 @@ const connectDB = async () => {
       `MongoDB Connected: ${connection.connection.host}`
     );
 
+    // Monitor database connection events
+    mongoose.connection.on("disconnected", () => {
+      console.warn("MongoDB disconnected.");
+    });
+
+    mongoose.connection.on("reconnected", () => {
+      console.log("MongoDB reconnected successfully.");
+    });
+
+    mongoose.connection.on("error", (error) => {
+      console.error("MongoDB connection error:", error.message);
+    });
+
+    return connection;
   } catch (error) {
-    console.error("MongoDB connection failed:", error.message);
+    console.error(
+      "MongoDB connection failed:",
+      error.message
+    );
+
     throw error;
   }
 };

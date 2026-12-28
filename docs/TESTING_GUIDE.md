@@ -1,5 +1,5 @@
 
-# AI Learning Platform – Testing Guide
+# LearnSphere – Testing Guide
 
 ## 1. Overview
 

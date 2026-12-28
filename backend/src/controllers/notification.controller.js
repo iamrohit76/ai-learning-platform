@@ -20,28 +20,99 @@ export const createNotificationController = async (
       recipient,
       title,
       message,
-      type,
-      relatedId,
-      relatedModel,
+      type = "general",
+      relatedId = null,
+      relatedModel = null,
     } = req.body;
+
+    const allowedTypes = [
+      "course",
+      "quiz",
+      "announcement",
+      "system",
+      "general",
+    ];
+
+    const allowedModels = [
+      "Course",
+      "Quiz",
+      "Announcement",
+    ];
 
     if (
       !recipient ||
-      !mongoose.isValidObjectId(recipient) ||
-      !title?.trim() ||
-      !message?.trim()
+      !mongoose.isValidObjectId(recipient)
     ) {
       return res.status(400).json({
         success: false,
-        message: "Recipient, title and message are required.",
+        message: "A valid recipient ID is required.",
+      });
+    }
+
+    if (
+      typeof title !== "string" ||
+      !title.trim() ||
+      title.trim().length > 150
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Title is required and must not exceed 150 characters.",
+      });
+    }
+
+    if (
+      typeof message !== "string" ||
+      !message.trim() ||
+      message.trim().length > 1000
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Message is required and must not exceed 1000 characters.",
+      });
+    }
+
+    if (!allowedTypes.includes(type)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid notification type.",
+      });
+    }
+
+    if (
+      relatedId &&
+      !mongoose.isValidObjectId(relatedId)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid related resource ID.",
+      });
+    }
+
+    if (
+      (relatedId && !relatedModel) ||
+      (!relatedId && relatedModel)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Related ID and related model must be provided together.",
+      });
+    }
+
+    if (
+      relatedModel &&
+      !allowedModels.includes(relatedModel)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid related resource model.",
       });
     }
 
     const notification = await createNotification({
       recipient,
       sender: req.user.id,
-      title,
-      message,
+      title: title.trim(),
+      message: message.trim(),
       type,
       relatedId,
       relatedModel,
@@ -53,7 +124,7 @@ export const createNotificationController = async (
       data: { notification },
     });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
@@ -64,12 +135,12 @@ export const getUserNotificationsController = async (
   next
 ) => {
   try {
-    const page = Number.parseInt(req.query.page, 10) || 1;
-    const limit = Number.parseInt(req.query.limit, 10) || 10;
+    const page = Number(req.query.page ?? 1);
+    const limit = Number(req.query.limit ?? 10);
 
     if (
-      !Number.isInteger(page) ||
-      !Number.isInteger(limit) ||
+      !Number.isSafeInteger(page) ||
+      !Number.isSafeInteger(limit) ||
       page < 1 ||
       limit < 1 ||
       limit > 50
@@ -92,7 +163,7 @@ export const getUserNotificationsController = async (
       data: result,
     });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
@@ -123,7 +194,7 @@ export const markNotificationAsReadController = async (
       data: { notification },
     });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
@@ -144,7 +215,7 @@ export const markAllNotificationsAsReadController = async (
       data: result,
     });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
@@ -174,6 +245,6 @@ export const deleteNotificationController = async (
       message: "Notification deleted successfully.",
     });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };

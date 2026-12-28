@@ -31,6 +31,99 @@ router.use(protect, authorize("instructor", "admin"));
 
 /**
  * @swagger
+ * components:
+ *   schemas:
+ *     QuizQuestionInput:
+ *       type: object
+ *       required:
+ *         - questionText
+ *         - questionType
+ *         - options
+ *         - marks
+ *         - order
+ *       properties:
+ *         questionText:
+ *           type: string
+ *           example: What is Java?
+ *         questionType:
+ *           type: string
+ *           enum: [mcq, multiple_select, true_false]
+ *         options:
+ *           type: array
+ *           items:
+ *             type: object
+ *             required: [text]
+ *             properties:
+ *               text:
+ *                 type: string
+ *         correctOptionIndex:
+ *           type: integer
+ *           minimum: 0
+ *           description: Required for single-answer questions only.
+ *         correctOptionIndices:
+ *           type: array
+ *           minItems: 2
+ *           uniqueItems: true
+ *           items:
+ *             type: integer
+ *             minimum: 0
+ *           description: Required for multiple_select questions only.
+ *         marks:
+ *           type: integer
+ *           minimum: 1
+ *         explanation:
+ *           type: string
+ *         order:
+ *           type: integer
+ *           minimum: 1
+ *
+ *     QuizInput:
+ *       type: object
+ *       required:
+ *         - title
+ *         - duration
+ *         - passingMarks
+ *         - questions
+ *       properties:
+ *         title:
+ *           type: string
+ *           example: Java Fundamentals Quiz
+ *         description:
+ *           type: string
+ *         course:
+ *           type: string
+ *           nullable: true
+ *         duration:
+ *           type: integer
+ *           example: 30
+ *         passingMarks:
+ *           type: number
+ *           example: 10
+ *         startDate:
+ *           type: string
+ *           format: date-time
+ *           nullable: true
+ *         endDate:
+ *           type: string
+ *           format: date-time
+ *           nullable: true
+ *         shuffleQuestions:
+ *           type: boolean
+ *         showResultImmediately:
+ *           type: boolean
+ *         negativeMarking:
+ *           type: boolean
+ *         negativeMarksPerWrongAnswer:
+ *           type: number
+ *         questions:
+ *           type: array
+ *           minItems: 1
+ *           items:
+ *             $ref: '#/components/schemas/QuizQuestionInput'
+ */
+
+/**
+ * @swagger
  * /api/quizzes:
  *   post:
  *     summary: Create a quiz
@@ -42,36 +135,16 @@ router.use(protect, authorize("instructor", "admin"));
  *       content:
  *         application/json:
  *           schema:
- *             type: object
- *             required:
- *               - title
- *               - duration
- *               - passingMarks
- *               - questions
- *             properties:
- *               title:
- *                 type: string
- *                 example: Java Fundamentals Quiz
- *               description:
- *                 type: string
- *               course:
- *                 type: string
- *                 nullable: true
- *               duration:
- *                 type: integer
- *                 example: 30
- *               passingMarks:
- *                 type: number
- *                 example: 10
- *               questions:
- *                 type: array
- *                 items:
- *                   type: object
+ *             $ref: '#/components/schemas/QuizInput'
  *     responses:
  *       201:
  *         description: Quiz created successfully
  *       400:
  *         description: Invalid quiz data
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Instructor or admin role required
  */
 router.post("/", createQuizController);
 
@@ -88,15 +161,24 @@ router.post("/", createQuizController);
  *         name: page
  *         schema:
  *           type: integer
+ *           minimum: 1
  *           default: 1
  *       - in: query
  *         name: limit
  *         schema:
  *           type: integer
+ *           minimum: 1
+ *           maximum: 50
  *           default: 10
  *     responses:
  *       200:
  *         description: Quizzes retrieved successfully
+ *       400:
+ *         description: Invalid pagination parameters
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Instructor or admin role required
  */
 router.get("/", getQuizzesController);
 
@@ -124,8 +206,9 @@ router.get("/", getQuizzesController);
  *             properties:
  *               questions:
  *                 type: array
+ *                 minItems: 1
  *                 items:
- *                   type: object
+ *                   $ref: '#/components/schemas/QuizQuestionInput'
  *     responses:
  *       200:
  *         description: Approved questions added successfully
@@ -155,7 +238,7 @@ router.post("/:id/questions", addApprovedAIQuestionsController);
  *       content:
  *         application/json:
  *           schema:
- *             type: object
+ *             $ref: '#/components/schemas/QuizInput'
  *     responses:
  *       200:
  *         description: Quiz updated successfully
@@ -240,6 +323,8 @@ router.delete("/:id", deleteQuizController);
  *     responses:
  *       200:
  *         description: Quiz retrieved successfully
+ *       400:
+ *         description: Invalid quiz ID
  *       404:
  *         description: Quiz not found
  */

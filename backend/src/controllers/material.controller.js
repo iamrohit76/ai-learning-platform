@@ -1,12 +1,14 @@
 
 import {
   createMaterial,
+  updateMaterial,
   getMaterialsByCourse,
   deleteMaterial,
 } from "../services/material.service.js";
 
 import {
   createMaterialSchema,
+  updateMaterialSchema,
 } from "../validators/material.validator.js";
 
 // Create Learning Material
@@ -31,6 +33,33 @@ export const createMaterialController = async (req, res, next) => {
     return res.status(201).json({
       success: true,
       message: "Learning material uploaded successfully",
+      data: material,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateMaterialController = async (req, res, next) => {
+  try {
+    const validation = updateMaterialSchema.safeParse(req.body);
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Validation failed",
+        errors: validation.error.issues,
+      });
+    }
+
+    const material = await updateMaterial(
+      req.params.id,
+      validation.data,
+      req.user
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Learning material updated successfully",
       data: material,
     });
   } catch (error) {

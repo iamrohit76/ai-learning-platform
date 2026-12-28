@@ -103,3 +103,81 @@ export const validateUploadedFile = (req, res, next) => {
 };
 
 export default upload;
+
+const allowedImageMimeTypes = {
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+};
+
+const imageFileFilter = (req, file, callback) => {
+  const extension = path.extname(file.originalname).toLowerCase();
+  const expectedMimeType = allowedImageMimeTypes[extension];
+
+  if (!expectedMimeType || file.mimetype !== expectedMimeType) {
+    return callback(Object.assign(
+      new Error("Only JPEG, PNG, WEBP, and GIF images are allowed."),
+      { statusCode: 400 }
+    ));
+  }
+
+  callback(null, true);
+};
+
+export const uploadImage = multer({
+  storage,
+  fileFilter: imageFileFilter,
+  limits: {
+    fileSize: 5 * 1024 * 1024,
+    files: 1,
+  },
+});
+
+export const validateUploadedImage = (req, res, next) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: "Please upload an image file.",
+      });
+    }
+
+    const { buffer, originalname } = req.file;
+    const extension = path.extname(originalname).toLowerCase();
+
+    if (buffer.length < 12) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid image file.",
+      });
+    }
+
+    if ((extension === ".jpg" || extension === ".jpeg") && !(buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff)) {
+      return res.status(400).json({ success: false, message: "Invalid JPEG image content." });
+    }
+
+    if (extension === ".png" && !(buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47)) {
+      return res.status(400).json({ success: false, message: "Invalid PNG image content." });
+    }
+
+    if (extension === ".gif" && buffer.subarray(0, 4).toString("ascii") !== "GIF8") {
+      return res.status(400).json({ success: false, message: "Invalid GIF image content." });
+    }
+
+    if (
+      extension === ".webp" &&
+      !(buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP")
+    ) {
+      return res.status(400).json({ success: false, message: "Invalid WEBP image content." });
+    }
+
+    return next();
+  } catch {
+    return res.status(400).json({
+      success: false,
+      message: "Image validation failed.",
+    });
+  }
+};

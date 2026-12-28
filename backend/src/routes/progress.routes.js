@@ -1,5 +1,6 @@
 
 import express from "express";
+import { issueCertificate } from "../controllers/certificate.controller.js";
 
 import { protect, authorize } from "../middleware/auth.middleware.js";
 
@@ -7,6 +8,9 @@ import {
   markLessonCompletedController,
   getCourseProgressController,
   getStudentLessonProgressController,
+  getStudentProgressDashboardController,
+  getStudentLearningHistoryController,
+  recordLessonWatchTimeController,
 } from "../controllers/progress.controller.js";
 
 const router = express.Router();
@@ -20,6 +24,47 @@ const router = express.Router();
 
 // All progress routes require student authentication
 router.use(protect, authorize("student"));
+router.post("/courses/:courseId/certificate", issueCertificate);
+
+/**
+ * @swagger
+ * /api/progress/dashboard:
+ *   get:
+ *     summary: Get database-calculated student progress and learning activity
+ *     tags: [Progress]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Student progress dashboard retrieved successfully
+ */
+router.get("/dashboard", getStudentProgressDashboardController);
+
+/**
+ * @swagger
+ * /api/progress/history:
+ *   get:
+ *     summary: Get the authenticated student's paginated learning history
+ *     tags: [Progress]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 50
+ *     responses:
+ *       200:
+ *         description: Learning history retrieved successfully
+ */
+router.get("/history", getStudentLearningHistoryController);
 
 /**
  * @swagger
@@ -48,6 +93,11 @@ router.use(protect, authorize("student"));
 router.post(
   "/lessons/:lessonId/complete",
   markLessonCompletedController
+);
+
+router.post(
+  "/lessons/:lessonId/watch-time",
+  recordLessonWatchTimeController
 );
 
 /**

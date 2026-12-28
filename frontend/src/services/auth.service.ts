@@ -1,8 +1,13 @@
 
 import axios from "axios";
+import { apiUrl } from "./apiUrl";
+import {
+  getStoredRefreshToken,
+  storeRefreshedTokens,
+} from "./authStorage";
 
 const API = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL,
+  baseURL: apiUrl,
   headers: {
     "Content-Type": "application/json",
   },
@@ -24,7 +29,7 @@ export interface AuthUser {
 export interface RegisterResponse extends ApiResponse {
   data?: {
     user: AuthUser;
-    verificationToken?: string;
+    verificationSent?: boolean;
   };
 }
 
@@ -48,11 +53,12 @@ export interface RefreshResponse extends ApiResponse {
 export const registerUser = async (
   name: string,
   email: string,
-  password: string
+  password: string,
+  role: "student" | "instructor" = "student",
 ): Promise<RegisterResponse> => {
   const response = await API.post<RegisterResponse>(
     "/auth/register",
-    { name, email, password }
+    { name, email, password, role }
   );
 
   return response.data;
@@ -60,8 +66,8 @@ export const registerUser = async (
 
 export const verifyEmail = async (
   token: string
-): Promise<ApiResponse> => {
-  const response = await API.post<ApiResponse>(
+): Promise<RegisterResponse> => {
+  const response = await API.post<RegisterResponse>(
     "/auth/verify-email",
     { token }
   );
@@ -71,11 +77,13 @@ export const verifyEmail = async (
 
 export const loginUser = async (
   email: string,
-  password: string
+  password: string,
+  role?: "student" | "instructor" | "admin",
+  rememberMe = false,
 ): Promise<LoginResponse> => {
   const response = await API.post<LoginResponse>(
     "/auth/login",
-    { email, password }
+    { email, password, role, rememberMe }
   );
 
   return response.data;
@@ -83,7 +91,7 @@ export const loginUser = async (
 
 // REFRESH ACCESS AND REFRESH TOKENS
 export const refreshAccessToken = async (): Promise<TokenData> => {
-  const refreshToken = sessionStorage.getItem("refreshToken");
+  const refreshToken = getStoredRefreshToken();
 
   if (!refreshToken) {
     throw new Error("Refresh token not found. Please login again.");
@@ -96,8 +104,10 @@ export const refreshAccessToken = async (): Promise<TokenData> => {
 
   const tokens = response.data.data;
 
-  sessionStorage.setItem("accessToken", tokens.accessToken);
-  sessionStorage.setItem("refreshToken", tokens.refreshToken);
+  if (!tokens?.accessToken || !tokens.refreshToken || getStoredRefreshToken() !== refreshToken) {
+    throw new Error("Session changed during token renewal.");
+  }
+  storeRefreshedTokens(tokens);
 
   return tokens;
 };
@@ -123,4 +133,14 @@ export const resetPassword = async (
   );
 
   return response.data;
+};
+
+export const logoutUser = async (): Promise<void> => {
+  const refreshToken = getStoredRefreshToken();
+  if (!refreshToken) return;
+  try {
+    await API.post("/auth/logout", { refreshToken });
+  } catch {
+    // Best-effort revocation; local session still clears
+  }
 };

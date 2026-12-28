@@ -1,168 +1,144 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { useEmailToken } from "../hooks/useEmailToken";
+import PasswordStrength from "../components/auth/PasswordStrength";
+import { passwordError } from "../services/passwordRules";
+import axios from "axios";
+import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, LockKeyhole } from "lucide-react";
 
-import { useState, type FormEvent } from "react";
-import {
-  Link,
-  useNavigate,
-  useSearchParams,
-} from "react-router-dom";
+import AuthLayout from "../components/auth/AuthLayout";
 import { resetPassword } from "../services/auth.service";
 
 function ResetPassword() {
-  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-
-  const token = searchParams.get("token");
-
-  const [newPassword, setNewPassword] = useState("");
+  const token = useEmailToken();
+  const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [message, setMessage] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!success) return undefined;
+    const timeout = window.setTimeout(() => {
+      navigate("/login", { replace: true });
+    }, 2000);
+    return () => window.clearTimeout(timeout);
+  }, [navigate, success]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setMessage("");
     setError("");
+    setSuccess("");
 
     if (!token) {
-      setError("Reset token is missing or invalid.");
+      setError("Invalid or missing password reset token. Please request a new reset link.");
       return;
     }
-
-    if (newPassword !== confirmPassword) {
+    const issue = passwordError(password);
+    if (issue) {
+      setError(issue);
+      return;
+    }
+    if (password !== confirmPassword) {
       setError("Passwords do not match.");
       return;
     }
 
-    setLoading(true);
-
     try {
-      const response = await resetPassword(token, newPassword);
+      setLoading(true);
+      const response = await resetPassword(token, password);
 
-      setMessage(response.message);
-      setNewPassword("");
+      if (!response.success) {
+        setError(response.message || "Unable to reset your password.");
+        return;
+      }
+
+      setSuccess(response.message || "Your password has been reset successfully.");
+      setPassword("");
       setConfirmPassword("");
-
-      setTimeout(() => {
-        navigate("/login");
-      }, 2000);
     } catch (err: unknown) {
-      if (err && typeof err === "object" && "response" in err) {
-        const apiError = err as {
-          response?: { data?: { message?: string } };
-        };
-
+      if (axios.isAxiosError(err)) {
         setError(
-          apiError.response?.data?.message ||
-            "Password reset failed. Please try again."
+          err.response?.data?.errors?.[0]?.message || err.response?.data?.message ||
+          "Reset link may be invalid or expired. Please request a new one.",
         );
       } else {
-        setError("Unable to connect to the server. Please try again.");
+        setError("Something went wrong. Please try again.");
       }
     } finally {
       setLoading(false);
     }
   };
 
+  const renderPasswordInput = (
+    id: "password" | "confirmPassword",
+    label: string,
+    value: string,
+    setValue: (value: string) => void,
+    visible: boolean,
+    setVisible: (visible: boolean) => void,
+  ) => (
+    <div className="auth-field">
+      <label htmlFor={id}>{label}</label>
+      <div className="auth-input-wrap">
+        <LockKeyhole size={18} aria-hidden="true" />
+        <input
+          id={id}
+          type={visible ? "text" : "password"}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          placeholder={id === "password" ? "Create a new password" : "Enter it again to confirm"}
+          autoComplete="new-password"
+          minLength={id === "password" ? 8 : undefined}
+          maxLength={72}
+          required
+          disabled={loading || !!success}
+        />
+        <button
+          className="auth-visibility"
+          type="button"
+          onClick={() => setVisible(!visible)}
+          aria-label={visible ? "Hide password" : "Show password"}
+          aria-pressed={visible}
+          disabled={loading || !!success}
+        >
+          {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+        </button>
+      </div>
+      {id === "password" && <PasswordStrength password={password}/>}
+    </div>
+  );
+
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-10">
-      <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-xl sm:p-10">
-        <div className="mb-7 text-center">
-          <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-100 text-2xl">
-            🔑
-          </div>
-
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-            Reset Password
-          </h1>
-
-          <p className="mt-3 text-sm leading-6 text-slate-500">
-            Create a strong new password for your account.
-          </p>
+    <AuthLayout
+      eyebrow="ACCOUNT SECURITY"
+      title="Choose a new password"
+      description="Create a strong password to protect your account and continue learning."
+    >
+      {(!token || error) && <div className="auth-alert" role="alert">
+        {error || "The reset link is missing."} <Link to="/forgot-password" className="auth-text-link">Request a new link</Link>
+      </div>}
+      {success && (
+        <div className="auth-success" role="status">
+          <span className="flex items-center gap-2 font-semibold"><CheckCircle2 size={17} /> Password updated</span>
+          <span className="mt-1 block">{success}</span>
+          <span className="mt-1 block text-xs">Taking you back to sign in…</span>
         </div>
-
-        {!token ? (
-          <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-700">
-            Reset token is missing. Please request a new password reset link.
-          </p>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div>
-              <label
-                htmlFor="newPassword"
-                className="mb-2 block text-sm font-semibold text-slate-700"
-              >
-                New Password
-              </label>
-
-              <input
-                id="newPassword"
-                type="password"
-                autoComplete="new-password"
-                placeholder="Enter new password"
-                value={newPassword}
-                onChange={(event) => setNewPassword(event.target.value)}
-                minLength={8}
-                maxLength={72}
-                required
-                className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="confirmPassword"
-                className="mb-2 block text-sm font-semibold text-slate-700"
-              >
-                Confirm Password
-              </label>
-
-              <input
-                id="confirmPassword"
-                type="password"
-                autoComplete="new-password"
-                placeholder="Confirm new password"
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-                minLength={8}
-                maxLength={72}
-                required
-                className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
-              />
-            </div>
-
-            {message && (
-              <p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-700">
-                {message}
-              </p>
-            )}
-
-            {error && (
-              <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-                {error}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded-xl bg-indigo-600 px-4 py-3 font-semibold text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {loading ? "Updating..." : "Reset Password"}
-            </button>
-          </form>
-        )}
-
-        <div className="mt-7 text-center">
-          <Link
-            to="/forgot-password"
-            className="text-sm font-semibold text-indigo-600 hover:text-indigo-800"
-          >
-            Request a new reset link
-          </Link>
-        </div>
-      </section>
-    </main>
+      )}
+      {token && !success && <form onSubmit={handleSubmit} className="auth-form">
+        {renderPasswordInput("password", "New password", password, setPassword, showPassword, setShowPassword)}
+        {renderPasswordInput("confirmPassword", "Confirm new password", confirmPassword, setConfirmPassword, showConfirmPassword, setShowConfirmPassword)}
+        <button className="auth-submit" type="submit" disabled={loading || !!success}>
+          {loading ? <><span className="auth-spinner" aria-hidden="true" /> Updating password…</> : <>Reset password <ArrowRight size={18} aria-hidden="true" /></>}
+        </button>
+      </form>}
+      <p className="auth-switch">
+        <Link to="/login" className="auth-text-link"><ArrowLeft size={15} /> Back to sign in</Link>
+      </p>
+    </AuthLayout>
   );
 }
 
