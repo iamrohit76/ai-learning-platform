@@ -9,10 +9,11 @@ import {
 } from "@jest/globals";
 
 const generateContent = jest.fn();
+const countTokens = jest.fn();
 
 jest.unstable_mockModule("@google/genai", () => ({
   GoogleGenAI: jest.fn(() => ({
-    models: { generateContent },
+    models: { generateContent, countTokens },
   })),
 }));
 
@@ -24,6 +25,25 @@ const originalApiKey = process.env.GEMINI_API_KEY;
 const originalModel = process.env.GEMINI_MODEL;
 
 describe("AI response provider handling", () => {
+  test("splits an oversized lecture into adjacent ranges and merges every part", async () => {
+    countTokens.mockResolvedValueOnce({ totalTokens: 2992333 })
+      .mockResolvedValueOnce({ totalTokens: 741600 })
+      .mockResolvedValueOnce({ totalTokens: 800000 });
+    for (const summary of ["First part", "Final part", "Combined"]) {
+      generateContent.mockResolvedValueOnce({
+        candidates: [{ finishReason: "STOP" }],
+        usageMetadata: { promptTokensDetails: [{ modality: "VIDEO", tokenCount: 500 }] },
+        text: JSON.stringify({ complete: true, summary }),
+      });
+    }
+    const result = await summarizeLecture({ videoUrl: "https://youtu.be/Abc_123-456" });
+    expect(result).toEqual({ source: "video", parts: 2, summary: "Combined" });
+    const calls = generateContent.mock.calls.map(([request]) => request.contents);
+    expect(calls[0][0].parts[0].videoMetadata).toEqual({ startOffset: "0s", endOffset: "7200s" });
+    expect(calls[1][0].parts[0].videoMetadata).toEqual({ startOffset: "7200s" });
+    expect(calls[2]).toMatch(/First part.*Final part/);
+  });
+
   test("sends the full YouTube lecture without a playback offset or substitute notes", async () => {
     generateContent.mockResolvedValue({
       candidates: [{ finishReason: "STOP" }],
@@ -71,6 +91,7 @@ describe("AI response provider handling", () => {
     process.env.GEMINI_API_KEY = "test-api-key";
     process.env.GEMINI_MODEL = "gemini-test-model";
     generateContent.mockReset();
+    countTokens.mockReset().mockResolvedValue({ totalTokens: 1000 });
     jest.spyOn(console, "error").mockImplementation(() => {});
   });
 

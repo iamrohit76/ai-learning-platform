@@ -1,4 +1,199 @@
+# LearnSphere
 
+**An AI-assisted learning and assessment platform for students, instructors, and administrators.**
+
+[![Frontend checks](https://github.com/iamrohit76/ai-learning-platform/actions/workflows/frontend.yml/badge.svg)](https://github.com/iamrohit76/ai-learning-platform/actions/workflows/frontend.yml)
+
+[Preview](#preview) · [Features](#features) · [Quick start](#quick-start) · [Demo accounts](#demo-accounts) · [Testing](#testing) · [Documentation](#documentation)
+
+LearnSphere brings course creation, guided study, and assessment into one application. An instructor can publish a lesson and turn its materials into a draft quiz. Students can watch the lecture, ask questions, practice with feedback, and resume from their last lesson. Administrators manage access, review content, and track activity across courses.
+
+## Preview
+
+![Student dashboard showing course progress, recent activity, and assessments](docs/day28/dashboard.png)
+
+| My courses | Lesson workspace |
+| --- | --- |
+| ![Enrolled courses and learning progress](docs/day28/courses.png) | ![Lesson player with course navigation](docs/day28/lesson.png) |
+
+[Mobile dashboard](docs/day28/mobile.png) · [Progress report](docs/day28/progress.png) · [Certificate preview](docs/day28/certificate.png)
+
+## Features
+
+### Student portal
+
+- Search the course catalog, filter by category and difficulty, enroll, and resume lessons.
+- Watch lectures, take notes, open resources, and track lesson and module completion.
+- Plan study sessions, set goals, and follow achievements and leaderboard standings.
+- Take timed quizzes, review released results, and identify topics that need more practice.
+- Claim a completion certificate after finishing all published lessons. Print it or save it as a PDF through the browser.
+
+### Instructor studio
+
+- Organize courses into modules and lessons with videos and downloadable resources.
+- Create quizzes manually or generate multiple-choice drafts from a topic or uploaded material.
+- Edit, approve, or discard individual AI-generated questions before using them in a quiz.
+- Monitor student progress, review assessment performance, and share course announcements.
+
+### Administration
+
+- Manage student and instructor accounts, enrollments, categories, and courses.
+- Review course submissions and AI-generated content.
+- Monitor platform analytics, manage announcements, and access reports and settings.
+
+### AI study tools
+
+| Tool | What it does |
+| --- | --- |
+| Course assistant | Answers questions using accessible course materials, saves conversations, and exports chats to PDF. |
+| Topic explanations | Breaks concepts into steps with examples, formatted code, and highlighted takeaways. |
+| Practice questions | Lets students choose an answer before revealing the result and explanation. |
+| Lecture summaries | Generates study notes from lesson text or supported videos. Long videos are split into consecutive sections before their notes are combined. |
+
+Video analysis requires a public YouTube video or a supported, accessible HTTPS video file. Processing time and availability depend on Gemini model limits and quota. If the app cannot confirm video processing, it reports the issue instead of substituting a topic-based answer.
+
+## Technology
+
+| Layer | Tools |
+| --- | --- |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS, React Router, Lucide React, Axios |
+| Backend | Node.js, Express 5, MongoDB, Mongoose, Zod |
+| Authentication | JWT access and refresh tokens, bcrypt, email verification, role-based access |
+| Integrations | Google Gemini, Socket.IO, Cloudinary, Nodemailer |
+| Development and testing | OpenAPI, Swagger UI, ESLint, Vitest, React Testing Library, Jest, Supertest, GitHub Actions |
+
+## Quick start
+
+### 1. Prepare the environment
+
+Use **Node.js 22.13+ on the 22.x line or Node.js 24.x**, npm, and Git. Use a MongoDB Atlas cluster or a local MongoDB replica set. Quiz and reward operations use transactions, which require a transaction-capable deployment.
+
+```sh
+git clone https://github.com/iamrohit76/ai-learning-platform.git
+cd ai-learning-platform
+```
+
+### 2. Install and configure the backend
+
+```sh
+cd backend
+npm ci
+node -e "const fs = require('node:fs'); if (!fs.existsSync('.env')) fs.copyFileSync('.env.example', '.env')"
+```
+
+The copy command preserves an existing `.env` file. If the file already exists, edit it directly.
+
+In `backend/.env`, replace the database and JWT placeholders. The example below assumes a local replica set named `rs0`. For Atlas, use your connection string with an explicit database name.
+
+```dotenv
+NODE_ENV=development
+PORT=5000
+CLIENT_URL=http://localhost:5173
+MONGODB_URI=mongodb://127.0.0.1:27017/learnai_dev?replicaSet=rs0
+JWT_ACCESS_SECRET=
+JWT_REFRESH_SECRET=
+```
+
+Generate two independent secrets and paste one into each blank field. The server requires different values of at least 32 characters each.
+
+```sh
+node -e "for (let i = 0; i < 2; i++) console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+npm run dev
+```
+
+Open the [API health check](http://localhost:5000/api/health). A successful response includes `"success": true`.
+
+### 3. Start the frontend
+
+In a second terminal, start from the repository root.
+
+```sh
+cd frontend
+npm ci
+node -e "const fs = require('node:fs'); if (!fs.existsSync('.env')) fs.copyFileSync('.env.example', '.env')"
+npm run dev
+```
+
+Open [LearnSphere](http://localhost:5173). The default frontend setting is `VITE_API_BASE_URL=http://localhost:5000/api`. If a port changes, update the corresponding API URL or backend `CLIENT_URL` and restart the affected server.
+
+### 4. Configure integrations
+
+Use [backend/.env.example](backend/.env.example) and [frontend/.env.example](frontend/.env.example) as the configuration reference.
+
+| Feature | Backend environment variables |
+| --- | --- |
+| Verification and password recovery emails | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` |
+| AI generation and analysis | `GEMINI_API_KEY`, `GEMINI_MODEL` |
+| Media uploads | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` |
+
+Keep credentials in the backend environment. Vite exposes `VITE_*` values to the browser. Never commit real keys, passwords, or connection strings.
+
+## Demo accounts
+
+For a local walkthrough without setting up email delivery, use a dedicated development database. Add these settings to your untracked `backend/.env` and choose a local password of at least 12 characters.
+
+```dotenv
+NODE_ENV=development
+ALLOW_DEMO_SEED=true
+DEMO_DB_NAME=learnai_dev
+DEMO_PASSWORD=
+```
+
+From `backend/`, run the catalog seed first, then create the sample enrollments.
+
+```sh
+npm run seed:catalog
+npm run seed:enrollments
+```
+
+| Role | Local sign-in email |
+| --- | --- |
+| Student | `aarav.student@learnai.demo`, `sophia.student@learnai.demo`, `liam.student@learnai.demo` |
+| Instructor | `elena.instructor@learnai.demo`, `marcus.instructor@learnai.demo` |
+
+Use the `DEMO_PASSWORD` you set when creating these accounts. The scripts preserve existing records. Run `npm run seed:demo` for additional sample quizzes and announcements. Disable `ALLOW_DEMO_SEED` when finished.
+
+<details>
+<summary>Database safeguards and local administrator setup</summary>
+
+The demo scripts verify that `DEMO_DB_NAME` matches the connected database. For a development database without a recognized development, demo, or test name, set `DEMO_DB_CONFIRM_NAME` to its exact name. Production-like names are rejected.
+
+To create a local administrator, set `NODE_ENV=development`, `ADMIN_SEED_ENABLED=true`, `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in the backend environment. Choose a separate password of at least 12 characters. Run `npm run seed:admin` from `backend/`, then disable admin seeding and remove the seed password.
+
+</details>
+
+## Testing
+
+Run commands from the directory shown.
+
+| Directory | Command | Purpose |
+| --- | --- | --- |
+| `frontend/` | `npm run lint` | Check code with ESLint |
+| `frontend/` | `npm test` | Run Vitest and React Testing Library tests |
+| `frontend/` | `npm run build` | Type-check and create the production build in `dist/` |
+| `backend/` | `npm test -- --runInBand` | Run the Jest suite serially |
+| `backend/` | `npm start` | Start the API without the development watcher |
+
+The [frontend workflow](.github/workflows/frontend.yml) runs lint, tests, and a production build on pushes and pull requests.
+
+## Project structure
+
+```text
+ai-learning-platform/
+├── frontend/
+│   ├── src/
+│   │   ├── components/    Shared UI and portal layouts
+│   │   ├── hooks/         React hooks and realtime state
+│   │   ├── pages/         Public, student, instructor, and admin screens
+│   │   └── services/      API clients and session management
+│   └── tests/             Frontend tests
+├── backend/src/
+│   ├── routes/            Express endpoints
+│   ├── controllers/       Request and response handling
+│   ├── services/          Business logic and integrations
+│   ├── models/            Mongoose schemas
+│   ├── middleware/        Authentication and error handling
+│   ├── validators/        Request validation
 # LearnSphere
 
 ### An AI-Assisted Learning and Assessment Platform
@@ -745,3 +940,22 @@ This repository does not currently include a license file. All rights remain wit
 <p align="center">
   <a href="#learnsphere">⬆ Back to Top</a>
 </p>
+
+│   ├── socket/            Realtime notifications
+│   ├── scripts/           Development data and account setup
+│   └── tests/             Backend tests
+├── docs/                  Guides and screenshots
+└── .github/workflows/     Continuous integration
+```
+
+## Documentation
+
+With the backend running, explore the API in [Swagger UI](http://localhost:5000/api-docs).
+
+- [Architecture](docs/ARCHITECTURE.md) · [Database schema](docs/DATABASE_SCHEMA.md) · [Folder structure](docs/FOLDER_STRUCTURE.md)
+- [Environment setup](docs/ENVIRONMENT_SETUP.md) · [API reference](docs/API_DOCUMENTATION.md)
+- [Testing guide](docs/TESTING_GUIDE.md) · [Deployment guide](docs/DEPLOYMENT_GUIDE.md)
+
+## License
+
+LearnSphere was developed for educational purposes. This repository does not currently include a license file.

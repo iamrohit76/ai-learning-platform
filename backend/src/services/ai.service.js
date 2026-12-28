@@ -100,9 +100,34 @@ async function requestGemini(client, request, retries) {
   }
 }
 
+function videoContents(video, videoMetadata, input) {
+  return [{ role: "user", parts: [
+    { fileData: video, ...(videoMetadata && { videoMetadata }) },
+    { text: input },
+  ] }];
+}
+
+export async function countLectureTokens(video, videoMetadata) {
+  const client = getGeminiClient();
+  try {
+    const result = await client.models.countTokens({
+      model: getGeminiModel(),
+      contents: videoContents(video, videoMetadata, "Analyze this lecture."),
+    });
+    if (result.totalTokens > 0) return result.totalTokens;
+  } catch (error) {
+    if (Number(error.status) !== 400) {
+      const details = getGeminiErrorDetails(error);
+      throw Object.assign(new Error(details.message), { statusCode: details.statusCode });
+    }
+  }
+  throw Object.assign(new Error("Gemini could not read the lecture. Check that the video is public and available."), { statusCode: 422 });
+}
+
 export const generateGeminiContent = async ({
   retries = 0,
   video,
+  videoMetadata,
   requireComplete = false,
   instructions,
   input,
@@ -134,7 +159,7 @@ export const generateGeminiContent = async ({
     const response = await requestGemini(client, {
       model,
       contents: video
-        ? [{ role: "user", parts: [{ fileData: video }, { text: input }] }]
+        ? videoContents(video, videoMetadata, input)
         : input,
       config,
     }, retries);
